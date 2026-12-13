@@ -691,10 +691,42 @@ What this command configures:
 - `--allow-partial`: skips C-terminal carboxyls and terminal `ASP`/`GLU` if
   you have not parameterized those contexts yet.
 
-*(Optional `--fixed-ion`: only add `--fixed-ion NAME:ATOM:amine:+1` or
-`--fixed-ion NAME:ATOM:carboxylate:-1` if your custom modifier introduces a
-primary `−NH₃⁺` or `−COO⁻` group that PROPKA should verify and lock. Omit it
-for neutral, tertiary, quaternary, or sulfonate modifiers.)*
+#### Example 3 — Custom modifiers introducing a fixed ion center (`--fixed-ion` for PROPKA)
+
+If your custom reagent introduces a **primary ammonium (`−NH₃⁺`)** or a
+**carboxylate (`−COO⁻`)**, pass `--fixed-ion NAME:ATOM:KIND:CHARGE` so PROPKA
+includes its electrostatic effect on neighboring native residues while keeping
+the introduced group locked at `+1` or `−1`:
+
+```sh
+# Hexamethylenediamine on ASP (HMD, +1 e, terminal primary amine atom named N8):
+supercharge-protein pack-library \
+  --dir my_hmd_params \
+  --mode cationize \
+  --template HMD:ASP:internal:side:+1 \
+  --fixed-ion HMD:N8:amine:+1 \
+  --allow-partial
+
+# Glutaric anhydride on LYS (LGL, -1 e, terminal carboxylate carbon named C6):
+supercharge-protein pack-library \
+  --dir my_glutaric_params \
+  --mode anionize \
+  --template LGL:LYS:internal:side:-1 \
+  --fixed-ion LGL:C6:carboxylate:-1 \
+  --allow-partial
+```
+
+This writes the `"fixed_ions"` entry inside `manifest.json` automatically:
+
+```json
+"fixed_ions": [
+  { "atom": "N8", "kind": "amine", "charge": 1 }
+]
+```
+
+*(Omit `--fixed-ion` for neutral modifiers like `LAC`/PEG, or for tertiary
+amines, quaternary ammoniums, and sulfonates, which do not correspond to
+PROPKA's generic `N31`/`OCO` groups.)*
 
 Expected output:
 
