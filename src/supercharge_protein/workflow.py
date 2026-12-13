@@ -1570,12 +1570,16 @@ def run(config: WorkflowConfig):
 
 
 _MIX_SCIENTIFIC_NOTE = (
-    'Sequential wet-lab carboxyl amidation (EDC/ethylenediamine) and amine succinylation '
-    '(succinic anhydride) are not mutually orthogonal without protecting-group or site-selective '
-    'chemistry because newly introduced tails carry reactive amines or carboxylates. '
-    'In mixed mode, residues modified in stage 1 and their introduced arms are locked in silico '
-    'so stage 2 acts strictly on remaining unmodified native sites, yielding computational '
-    'ampholytic / charge-patterned models.'
+    'Mixed-mode scientific caveats: '
+    '(1) Non-orthogonality in wet-lab one-pot reactions: sequential carboxyl amidation '
+    '(EDC/ethylenediamine) and amine succinylation (succinic anhydride) are not mutually '
+    'orthogonal without protecting-group or solid-phase masking because introduced amines '
+    'and carboxylates would cross-react. In silico, newly introduced arms remain locked '
+    'against cross-reaction to produce computational ampholytic / charge-patterned models. '
+    '(2) Order dependence: cationization ranks sites by electrostatic potential (Coulomb/APBS/PBSA), '
+    'whereas anionization ranks by solvent-accessible volume. Consequently, cationize-first, '
+    'anionize-first, and alternate (--start-with cationize vs anionize) can select different '
+    'local site sequences, especially on small peptides or adjacent oppositely charged patches.'
 )
 
 
@@ -1586,7 +1590,8 @@ class MixConfig:
     anionize_percent: str | float | int
     cationize_parameters_dir: Path
     anionize_parameters_dir: Path
-    order: str = 'cationize-first'
+    order: str = 'alternate'
+    start_with: str = 'cationize'
     apbs: APBSConfig | None = None
     topology_path: Path | None = None
     coordinates_path: Path | None = None
@@ -1627,8 +1632,9 @@ def _parse_single_percent(value, name: str) -> str:
     return format(dec.normalize(), 'f')
 
 
-def _alternate_schedule(n_cat: int, n_ani: int) -> list[str]:
-    """Symmetric proportional schedule alternating cationize and anionize steps."""
+def _alternate_schedule(n_cat: int, n_ani: int, *, start_with: str = 'cationize') -> list[str]:
+    """Proportional schedule alternating cationize and anionize steps, starting with ``start_with``."""
+    first = normalize_mode(start_with)
     schedule, done_cat, done_ani = [], 0, 0
     while done_cat < n_cat or done_ani < n_ani:
         if done_cat == n_cat:
@@ -1637,12 +1643,18 @@ def _alternate_schedule(n_cat: int, n_ani: int) -> list[str]:
         elif done_ani == n_ani:
             schedule.append('cationize')
             done_cat += 1
-        elif (2 * done_cat + 1) * n_ani <= (2 * done_ani + 1) * n_cat:
+        elif done_cat * n_ani < done_ani * n_cat:
             schedule.append('cationize')
             done_cat += 1
-        else:
+        elif done_ani * n_cat < done_cat * n_ani:
             schedule.append('anionize')
             done_ani += 1
+        else:
+            schedule.append(first)
+            if first == 'cationize':
+                done_cat += 1
+            else:
+                done_ani += 1
     return schedule
 
 
@@ -1775,7 +1787,7 @@ def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label:
             target_ani = stage_counts(total_ani, (ani_label,))[-1][1]
             if target_cat < cat_initial or target_ani < ani_initial:
                 raise WorkflowError('A requested percentage is below the already modified input group count')
-            schedule = _alternate_schedule(target_cat - cat_initial, target_ani - ani_initial)
+            schedule = _alternate_schedule(target_cat - cat_initial, target_ani - ani_initial, start_with=config.start_with)
             reference = _native_reference(cat_info, config.restraint_atoms)
             if not (root / 'REFERENCE.json').exists():
                 _json(
@@ -1933,6 +1945,7 @@ def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label:
         completed = dict(
             mode='mixed',
             order='alternate',
+            start_with=normalize_mode(config.start_with),
             requested_cationize_percent=cat_label,
             requested_anionize_percent=ani_label,
             cationized_groups=int(ref_record['target_cationized_groups']),
@@ -1961,6 +1974,7 @@ def run_mix(config: MixConfig):
     """
     if config.order not in {'cationize-first', 'anionize-first', 'alternate'}:
         raise ValueError("order must be 'cationize-first', 'anionize-first', or 'alternate'")
+    start_with = normalize_mode(config.start_with)
     cat_label = _parse_single_percent(config.cationize_percent, 'cationize_percent')
     ani_label = _parse_single_percent(config.anionize_percent, 'anionize_percent')
     root = Path(config.output_dir).resolve()
@@ -1970,6 +1984,7 @@ def run_mix(config: MixConfig):
         schema_version=2,
         mode='mixed',
         order=config.order,
+        start_with=start_with if config.order == 'alternate' else None,
         exclude_bivalent_termini=True,
         cationize_percent=cat_label,
         anionize_percent=ani_label,

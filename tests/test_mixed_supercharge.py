@@ -346,6 +346,7 @@ class MixedSuperchargeTests(unittest.TestCase):
             '--cationize', '25',
             '--anionize', '50',
             '--order', 'alternate',
+            '--start-with', 'anionize',
             '--formats', 'amber', 'openmm',
             '--force-field', 'ff19SB',
             '--protonation', 'fixed',
@@ -353,6 +354,9 @@ class MixedSuperchargeTests(unittest.TestCase):
             '--threads', '1',
         ])
         self.assertEqual(rc, 0)
+        summary = json.loads((out / 'MIX_COMPLETE.json').read_text(encoding='utf-8'))
+        self.assertEqual(summary['start_with'], 'anionize')
+        self.assertEqual(summary['schedule'], ['anionize', 'cationize'])
         from openmm import XmlSerializer
         system = XmlSerializer.deserialize((out / 'alt_cat25_ani50' / 'system.xml').read_text(encoding='utf-8'))
         cmap_count = sum(f.getNumTorsions() for f in system.getForces() if type(f).__name__ == 'CMAPTorsionForce')

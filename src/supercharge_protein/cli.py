@@ -144,8 +144,10 @@ def _add_mix_arguments(mix):
                           help='Target percentage of eligible carboxyl groups to cationize (0..100)')
     io_group.add_argument('--anionize', type=str, required=True, metavar='PCT',
                           help='Target percentage of eligible amine groups to anionize (0..100)')
-    io_group.add_argument('--order', choices=['cationize-first', 'anionize-first', 'alternate'], default='alternate',
+    io_group.add_argument('--order', choices=['alternate', 'cationize-first', 'anionize-first'], default='alternate',
                           help='Modification schedule: alternate (balanced step-by-step, default), cationize-first, or anionize-first')
+    io_group.add_argument('--start-with', choices=['cationize', 'anionize'], default='cationize',
+                          help='First chemistry when --order alternate is used (default: cationize, ranking step 1 on native electrostatics)')
     io_group.add_argument('--formats', nargs='+', choices=['amber', 'openmm', 'gromacs'], default=['amber'],
                           help='Physical parameter exports; PDB and OpenMM XML/JSON checkpoints are always retained')
     io_group.add_argument('--cationize-parameters', type=Path, default=None,
@@ -503,6 +505,7 @@ def main(argv=None, *, prog: str = 'supercharge-protein', default_mode: str | No
                 cationize_parameters_dir=cat_params,
                 anionize_parameters_dir=ani_params,
                 order=args.order,
+                start_with=args.start_with,
                 apbs=apbs,
                 topology_path=args.topology,
                 coordinates_path=args.coordinates,
