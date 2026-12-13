@@ -60,7 +60,7 @@ _ALL_FIELDS = (
     ('minimization', 'engine_executable', 'engine_executable', 'executable', 'Serial sander or pmemd path', _ALL_MODES),
     ('minimization', 'platform', 'platform', 'str', 'auto (default), CPU, CUDA, OpenCL, Reference', _ALL_MODES),
     ('minimization', 'threads', 'threads', 'threads', 'OpenMM CPU threads ("auto" or positive int)', _ALL_MODES),
-    ('minimization', 'restraint_atoms', 'restraint_atoms', 'str', 'backbone (default, MD) or heavy (crystal/docking)', _ALL_MODES),
+    ('minimization', 'restraint_atoms', 'restraint_atoms', 'str', 'backbone (default, MD), heavy (docking), or none (unrestrained)', _ALL_MODES),
     ('minimization', 'restraint_k_kcal_mol_A2', 'restraint_k', 'float', 'Restraint force constant, kcal/(mol Å²)', _ALL_MODES),
     ('minimization', 'min_tolerance_kcal_mol_A', 'min_tolerance', 'float', 'RMS force tolerance, kcal/(mol Å)', _ALL_MODES),
     ('minimization', 'min_steps', 'min_steps', 'int', 'Maximum minimizer steps', _ALL_MODES),

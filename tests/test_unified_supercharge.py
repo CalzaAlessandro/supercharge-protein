@@ -324,6 +324,33 @@ class TestEndToEndWorkflows(unittest.TestCase):
             for cid in m1:
                 self.assertAlmostEqual(m1[cid], m2[cid], delta=1e-9)
 
+    def test_unrestrained_minimization_none_and_k_zero_guard(self):
+        from supercharge_protein.minimization import amber_input
+        from supercharge_protein.workflow import WorkflowConfig, run, validate_inputs
+
+        self.assertIn('ntr=0', amber_input((), restraint=0.0, tolerance=0.1, max_iterations=100))
+        with tempfile.TemporaryDirectory() as tmp:
+            out_bad = Path(tmp) / 'bad_k0'
+            with self.assertRaises(ValueError) as ctx:
+                validate_inputs(WorkflowConfig(
+                    output_dir=out_bad, parameters_dir=default_parameters('cationize'),
+                    mode='cationize', pdb_path=CAT_PEPTIDE, percentages=('100',),
+                    restraint_atoms='backbone', restraint_kcal_A2=0.0,
+                    platform='CPU', threads=1,
+                ))
+            self.assertIn('restraint-atoms none', str(ctx.exception))
+
+            out_none = Path(tmp) / 'unrestrained'
+            result = run(WorkflowConfig(
+                output_dir=out_none, parameters_dir=default_parameters('cationize'),
+                mode='cationize', pdb_path=CAT_PEPTIDE, percentages=('100',),
+                formats=('amber',), force_field='ff14SB', protonation='fixed',
+                restraint_atoms='none', restraint_kcal_A2=0.0,
+                platform='CPU', threads=1,
+            ))
+            self.assertEqual(result['final_modified_groups'], 3)
+            self.assertTrue((out_none / '100/exports/system.parm7').is_file())
+
 
 if __name__ == '__main__':
     unittest.main()

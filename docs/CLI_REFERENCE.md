@@ -68,7 +68,7 @@ records, optional `SSBOND`/`TER`):
 | `--protonation MODE` | all | Native titratable audit at each step: `propka` or `fixed` | `propka` |
 | `--ph FLOAT` | all | Target PROPKA pH (`0.0–14.0`; introduced ions stay fixed) | `7.4` |
 | `--engine ENGINE` | all | Minimization engine: `openmm`, `amber`, `sander`, `pmemd` | `openmm` |
-| `--restraint-atoms SCOPE` | all | `backbone` (`N/CA/C/O` + `CYX`, MD) or `heavy` (docking) | `backbone` |
+| `--restraint-atoms SCOPE` | all | `backbone` (`N/CA/C/O` + `CYX`), `heavy` (docking), or `none` (free) | `backbone` |
 | `--solver SOLVER` | cat, mix | Electrostatics model: `coulomb`, `apbs`, or `pbsa` | `coulomb` |
 
 ### Performance, site selection, and TOML config

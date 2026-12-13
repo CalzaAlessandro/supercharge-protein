@@ -90,6 +90,7 @@ nearest solvent clearance.
    - **`heavy`:** all unmodified native crystal heavy atoms (anchors binding
      pockets at `0.04–0.07 Å` heavy-atom RMSD vs `0.32–0.37 Å` with `backbone`
      for docking workflows).
+   - **`none`:** unrestrained GBn2 energy minimization (`restraint_k` ignored).
 3. **Convergence safeguards:** OpenMM's component-RMS force tolerance is scaled by
    `1/√3` from the public vector-norm `--min-tolerance` (`0.1 kcal/(mol Å)`).
    If `L-BFGS` stalls on a GBn2 sulfur screening discontinuity (`S_S < 0` on

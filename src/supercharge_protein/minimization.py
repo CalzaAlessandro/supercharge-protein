@@ -56,6 +56,11 @@ def group_restraints(indices, weight):
 def amber_input(indices, *,restraint,tolerance,max_iterations):
     # Both Amber DRMS and OpenMM LocalEnergyMinimizer use component RMS; public tolerance is vector-norm RMS.
     drms=tolerance/math.sqrt(3)
+    use_restraints=bool(indices) and restraint>0
+    if not use_restraints:
+        return (f'Protein unrestrained minimization only\n&cntrl\n imin=1,ntx=1,irest=0,ntb=0,igb=8,saltcon=0.0,\n'
+                f' cut=9999.,maxcyc={max_iterations},ncyc={min(500,max_iterations//2)},ntmin=1,drms={drms:.12g},\n'
+                f' ntr=0,ntpr=100,ntxo=1,\n/\n')
     return (f'Protein restrained minimization only\n&cntrl\n imin=1,ntx=1,irest=0,ntb=0,igb=8,saltcon=0.0,\n'
             f' cut=9999.,maxcyc={max_iterations},ncyc={min(500,max_iterations//2)},ntmin=1,drms={drms:.12g},\n'
             f" ntr=1,restraintmask='',ntpr=100,ntxo=1,\n/\n"+group_restraints(indices,restraint))
@@ -89,14 +94,16 @@ def minimize(structure,folder,*,force_field='ff14SB',engine='openmm',executable=
         typed,system=parameterize(structure,folder,force_field=force_field,implicit=True,names=names,mode=resolved_mode,extra_folder=extra_folder,mixed_folder=mixed_folder)
         info=inspect_structure(typed,mode=resolved_mode)
         indices=tuple(sorted(set(int(i) for i in (info.protected_atoms if restraint_indices is None else restraint_indices))))
-        if not indices or indices[0]<0 or indices[-1]>=len(info.atoms):raise ValueError('Invalid restraint indices')
-        ref=np.asarray(reference_positions if reference_positions is not None else typed.coordinates,float)
-        if ref.shape!=info.coordinates.shape or not np.isfinite(ref).all():raise ValueError('Invalid reference coordinates')
-        restraint=CustomExternalForce('k*((x-x0)^2+(y-y0)^2+(z-z0)^2)')
-        restraint.addGlobalParameter('k',restraint_kcal_A2*418.4)
-        for name in ('x0','y0','z0'):restraint.addPerParticleParameter(name)
-        for i in indices:restraint.addParticle(i,(ref[i]/10).tolist())
-        system.addForce(restraint)
+        if indices and (indices[0]<0 or indices[-1]>=len(info.atoms)):raise ValueError('Invalid restraint indices')
+        effective_restraint=float(restraint_kcal_A2) if indices else 0.0
+        if indices and effective_restraint>0:
+            ref=np.asarray(reference_positions if reference_positions is not None else typed.coordinates,float)
+            if ref.shape!=info.coordinates.shape or not np.isfinite(ref).all():raise ValueError('Invalid reference coordinates')
+            restraint=CustomExternalForce('k*((x-x0)^2+(y-y0)^2+(z-z0)^2)')
+            restraint.addGlobalParameter('k',effective_restraint*418.4)
+            for name in ('x0','y0','z0'):restraint.addPerParticleParameter(name)
+            for i in indices:restraint.addParticle(i,(ref[i]/10).tolist())
+            system.addForce(restraint)
         openmm_tol=(tolerance_kcal_A/math.sqrt(3.0))*41.84*unit.kilojoules_per_mole/unit.nanometer
         limit=tolerance_kcal_A*1.05
         def _eval_state(context):
@@ -176,7 +183,7 @@ def minimize(structure,folder,*,force_field='ff14SB',engine='openmm',executable=
         # Never attach GB/restraint forces to a structure used by export code.
         typed,_=parameterize(typed,folder,force_field=force_field,names=names,mode=resolved_mode,extra_folder=extra_folder,mixed_folder=mixed_folder)
         record=dict(backend='OpenMM GBn2',force_field=force_field,implicit_salt_M=0.,platform=platform,threads=threads if platform=='CPU' else None,
-            restraint_kcal_mol_A2=restraint_kcal_A2,restraint_atom_count=len(indices),RMS_force_kcal_mol_A=rms,
+            restraint_kcal_mol_A2=effective_restraint,restraint_atom_count=len(indices) if effective_restraint>0 else 0,RMS_force_kcal_mol_A=rms,
             target_RMS_force=tolerance_kcal_A,potential_energy_kJ_mol=energy)
         if polish_platform is not None:
             record['polish_platform']=polish_platform
@@ -190,7 +197,9 @@ def minimize(structure,folder,*,force_field='ff14SB',engine='openmm',executable=
     typed,_=parameterize(structure,folder,force_field=force_field,names=names,mode=resolved_mode,extra_folder=extra_folder,mixed_folder=mixed_folder)
     info=inspect_structure(typed,mode=resolved_mode)
     indices=tuple(sorted(set(int(i) for i in (info.protected_atoms if restraint_indices is None else restraint_indices))))
-    if not indices or indices[0]<0 or indices[-1]>=len(info.atoms):raise ValueError('Invalid restraint indices')
+    if indices and (indices[0]<0 or indices[-1]>=len(info.atoms)):raise ValueError('Invalid restraint indices')
+    effective_restraint=float(restraint_kcal_A2) if indices else 0.0
+    use_restraints=bool(indices) and effective_restraint>0
     ref=np.asarray(reference_positions if reference_positions is not None else info.coordinates,float)
     if ref.shape!=info.coordinates.shape or not np.isfinite(ref).all():raise ValueError('Invalid reference coordinates')
     from .amber_bundle import merge_bonded_types
@@ -205,14 +214,18 @@ def minimize(structure,folder,*,force_field='ff14SB',engine='openmm',executable=
     for residue,name in zip(parm.residues,original_names):residue.name=name
     parm.save(str(out/'protein.parm7'),overwrite=False)
     parm.save(str(out/'input.rst7'),format='rst7',overwrite=False)
-    parm.coordinates=ref;parm.save(str(out/'reference.rst7'),format='rst7',overwrite=False)
-    (out/'min.in').write_text(amber_input(indices,restraint=restraint_kcal_A2,
+    if use_restraints:
+        parm.coordinates=ref;parm.save(str(out/'reference.rst7'),format='rst7',overwrite=False)
+    (out/'min.in').write_text(amber_input(indices,restraint=effective_restraint,
         tolerance=tolerance_kcal_A,max_iterations=max_iterations))
     env=dict(os.environ,OMP_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1',MKL_NUM_THREADS='1')
+    amber_cmd=[binary,'-O','-i','min.in','-o','min.out','-p','protein.parm7','-c','input.rst7']
+    if use_restraints:
+        amber_cmd.extend(['-ref','reference.rst7'])
+    amber_cmd.extend(['-r','min.rst7','-inf','min.mdinfo'])
     try:
         with (out/'engine.log').open('x') as log:
-            result=subprocess.run([binary,'-O','-i','min.in','-o','min.out','-p','protein.parm7',
-                '-c','input.rst7','-ref','reference.rst7','-r','min.rst7','-inf','min.mdinfo'],
+            result=subprocess.run(amber_cmd,
                 cwd=out,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=3600)
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError('Amber minimization exceeded the one-hour limit; use --engine openmm') from exc

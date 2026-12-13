@@ -130,19 +130,25 @@ def validate_inputs(config: WorkflowConfig):
     paired = config.topology_path is not None and config.coordinates_path is not None
     if (config.topology_path is None) != (config.coordinates_path is None) or paired == (config.pdb_path is not None):
         raise ValueError('Supply topology plus coordinates, or one native PDB')
+    if config.restraint_atoms not in {'backbone', 'heavy', 'none'}:
+        raise ValueError("restraint_atoms must be 'backbone', 'heavy', or 'none'")
     for name, value in (
         ('probe_radius_A', probe_radius),
         ('sampling_spacing_A', config.sampling_spacing_A),
         ('sphere_radius_A', config.sphere_radius_A),
-        ('restraint_kcal_A2', config.restraint_kcal_A2),
         ('tolerance_kcal_A', config.tolerance_kcal_A),
     ):
         if not np.isfinite(value) or value <= 0:
             raise ValueError(f'{name} must be finite and positive')
+    if not np.isfinite(config.restraint_kcal_A2) or config.restraint_kcal_A2 < 0:
+        raise ValueError('restraint_kcal_A2 must be finite and non-negative')
+    if config.restraint_atoms != 'none' and config.restraint_kcal_A2 <= 0:
+        raise ValueError(
+            "restraint_k must be positive when restraint_atoms is 'backbone' or 'heavy' "
+            '(use --restraint-atoms none for unrestrained minimization)'
+        )
     if not isinstance(config.max_iterations, int) or config.max_iterations < 1 or not isinstance(config.beam_width, int) or config.beam_width < 1:
         raise ValueError('Iteration count and beam width must be positive integers')
-    if config.restraint_atoms not in {'backbone', 'heavy'}:
-        raise ValueError("restraint_atoms must be 'backbone' or 'heavy'")
     if isinstance(config.threads, bool) or not isinstance(config.threads, int) or config.threads < 1:
         raise ValueError('Thread count must be a positive integer')
     labels = [label for label, _ in stage_counts(0, config.percentages)]
@@ -649,6 +655,8 @@ def _initial_structure(config: WorkflowConfig, *, pdb_report=None):
 
 
 def _native_reference(info, mode='backbone'):
+    if mode == 'none':
+        return {}
     if mode == 'heavy':
         return {
             f'{residue.ordinal}|{name}': info.coordinates[index].tolist()
@@ -662,6 +670,8 @@ def _native_reference(info, mode='backbone'):
 
 
 def _restraint_indices(info, mode='backbone'):
+    if mode == 'none':
+        return ()
     if mode == 'heavy':
         return tuple(sorted(
             index

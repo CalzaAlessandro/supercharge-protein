@@ -81,8 +81,8 @@ def _add_single_mode_arguments(execute, *, fixed_mode: str):
                             help='PROPKA pH; introduced charged groups remain fixed (+1 ammonium / -1 carboxylate)')
     core_group.add_argument('--engine', choices=_CHOICES['engine'],
                             help='Energy minimization engine: openmm (default), amber, sander, or pmemd')
-    core_group.add_argument('--restraint-atoms', choices=['backbone', 'heavy'], default='backbone',
-                            help='Restrained native atoms: backbone (MD default) or heavy (anchors crystal atoms for docking)')
+    core_group.add_argument('--restraint-atoms', choices=['backbone', 'heavy', 'none'], default='backbone',
+                            help='Harmonic restraints during minimization: backbone (default, MD), heavy (docking), or none (unrestrained)')
     if fixed_mode == 'cationize':
         core_group.add_argument('--solver', choices=_CHOICES['solver'],
                                 help='Electrostatic potential solver: coulomb (default, built-in), apbs, or pbsa')
@@ -179,8 +179,8 @@ def _add_mix_arguments(mix):
     core_group.add_argument('--ph', type=float, default=7.4, help='PROPKA pH')
     core_group.add_argument('--engine', choices=_CHOICES['engine'],
                             help='Energy minimization engine: openmm (default), amber, sander, or pmemd')
-    core_group.add_argument('--restraint-atoms', choices=['backbone', 'heavy'], default='backbone',
-                            help='Restrained native atoms: backbone (MD default) or heavy (anchors crystal atoms for docking)')
+    core_group.add_argument('--restraint-atoms', choices=['backbone', 'heavy', 'none'], default='backbone',
+                            help='Harmonic restraints during minimization: backbone (default, MD), heavy (docking), or none (unrestrained)')
     core_group.add_argument('--solver', choices=_CHOICES['solver'],
                             help='Electrostatic potential solver for cationization steps: coulomb (default), apbs, or pbsa')
 
