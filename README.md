@@ -173,7 +173,7 @@ interface (run `supercharge-protein <command> --help` for full examples, or see
 <details>
 <summary><b>Subcommands and advanced physics flags</b></summary>
 
-- **Helper subcommands:** `fetch` (RCSB PDB + UniProt), `model` (`MODELLER` / `ESMFold2`), `check` (read-only PDB audit), `prepare` (PDBFixer + PROPKA + UniProt disulfides), `doctor` (dependencies, GPUs, bundled libraries, external binaries).
+- **Helper subcommands:** `fetch` (RCSB PDB + UniProt), `model` (`MODELLER` / `ESMFold2`), `check` (read-only PDB audit), `prepare` (PDBFixer + PROPKA + UniProt disulfides), `pack-library` (package custom `.lib` + `.frcmod` chemistries into a verified `manifest.json`), `doctor` (dependencies, GPUs, bundled libraries, external binaries).
 - **Advanced flags on `cationize` / `anionize` / `mix`:** `--probe-radius` (`--cationize-probe-radius` `1.369 Å`, `--anionize-probe-radius` `1.4 Å`), `--sampling-spacing` (`1.0 Å`), `--sphere-radius` (`5.0 Å`), `--temperature` (`298.0 K`), `--solvent-dielectric` (`78.5`), `--salt` (`0.15 M`), `--solute-dielectric` (`2.0`), `--pb-ion-radius` (`2.0 Å`), `--pb-spacing` (`0.75 Å`), `--apbs`, `--pbsa`, `--pbsa-nonlinear`, `--keep-maps`, `--engine-executable`, `--beam-width` (`8`), `--export-every-step`, `-v`/`--verbose`.
 
 </details>

@@ -185,7 +185,7 @@ class TestConfigAndCLI(unittest.TestCase):
         sub = next(a for a in p._actions if a.dest == 'command')
         self.assertEqual(
             set(sub.choices),
-            {'fetch', 'model', 'check', 'prepare', 'cationize', 'anionize', 'mix', 'doctor'},
+            {'fetch', 'model', 'check', 'prepare', 'cationize', 'anionize', 'mix', 'pack-library', 'doctor'},
         )
         self.assertNotIn('run', sub.choices)
         self.assertNotIn('parameterize', sub.choices)

@@ -314,6 +314,28 @@ def parser(*, prog: str = 'supercharge-protein', default_mode: str | None = None
     )
     doctor.add_argument('--json', action='store_true', help='Print dependency report as JSON without writing files')
 
+    pack = subcommands.add_parser(
+        'pack-library',
+        help='Package custom .lib + .frcmod templates into a verified manifest.json for --parameters',
+        formatter_class=_HelpFormatter,
+        epilog=(
+            'Example:\n'
+            '  supercharge-protein pack-library --dir my_acetyl_params --mode anionize '
+            '--template LAC:LYS:internal:side:0 --allow-partial'
+        ),
+    )
+    pack.add_argument('--dir', type=Path, required=True, help='Folder containing <NAME>.lib and optional *.frcmod files')
+    pack.add_argument('--mode', choices=['cationize', 'anionize', 'mixed'], required=True,
+                      help='Target chemistry mode: cationize (carboxyls), anionize (amines), or mixed')
+    pack.add_argument('--template', action='append', required=True, metavar='NAME:PARENT:CONTEXT:GROUPS:CHARGE',
+                      help='Template spec (repeatable), e.g. LAC:LYS:internal:side:0 or AMD:ASP:internal:side:0')
+    pack.add_argument('--allow-partial', action='store_true', default=False,
+                      help='Allow modifying only the parameterized residue contexts while skipping unparameterized sites')
+    pack.add_argument('--fixed-ion', action='append', default=[], metavar='NAME:ATOM:KIND[:CHARGE]',
+                      help='Optional PROPKA fixed ion center (KIND: amine or carboxylate), e.g. HMD:N6:amine:1')
+    pack.add_argument('--no-verify', action='store_true', default=False,
+                      help='Skip OpenMM ff14SB ForceField XML verification check')
+
     run_parsers = {}
     cat_sub = subcommands.add_parser(
         'cationize',
@@ -545,6 +567,28 @@ def main(argv=None, *, prog: str = 'supercharge-protein', default_mode: str | No
             command.error(str(exc))
         print(json.dumps(report, indent=2) if args.json else format_report(report))
         return 0 if report['capabilities']['runtime']['available'] else 1
+
+    if args.command == 'pack-library':
+        from .pack_library import pack_library
+        try:
+            report = pack_library(
+                args.dir,
+                mode=args.mode,
+                template_specs=args.template,
+                allow_partial=args.allow_partial,
+                fixed_ion_specs=args.fixed_ion,
+                verify_openmm=not args.no_verify,
+            )
+        except (ValueError, RuntimeError, OSError, ImportError) as exc:
+            print(f'Library packaging: FAIL\nERROR: {exc}', file=sys.stderr)
+            return 1
+        print(
+            f"Library packed: PASS ({len(report['templates'])} template(s): {', '.join(report['templates'])}; "
+            f"mode={report['mode']}; allow_partial={report['allow_partial']}; "
+            f"fixed_elements={report['fixed_elements']}; openmm_ff14SB={'OK' if report['verified_openmm_ff14sb'] else 'skipped'})"
+        )
+        print(f"Manifest written: {report['manifest']}")
+        return 0
 
     if args.command == 'check':
         from .preflight import check_pdb

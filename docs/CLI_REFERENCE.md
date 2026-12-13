@@ -1,9 +1,9 @@
 # CLI Reference, Inputs, Outputs & Complexes
 
-`supercharge-protein` exposes eight subcommands:
+`supercharge-protein` exposes nine subcommands:
 
 ```text
-supercharge-protein {fetch, model, check, prepare, cationize, anionize, mix, doctor}
+supercharge-protein {fetch, model, check, prepare, cationize, anionize, mix, pack-library, doctor}
 ```
 
 Installing the package also provides backward-compatible `cationize-protein` and
@@ -21,6 +21,7 @@ Installing the package also provides backward-compatible `cationize-protein` and
 | `model` | `supercharge-protein model --method {modeller,esmfold} --fasta FILE [-i PDB] -o DIR [--python EXE] [--esmfold-model {fast,full}] [--model-revision REV] [--device {auto,cpu,cuda}]` | Optional full-length modeling of missing loops/residues before `prepare`. `MODELLER` requires `-i PDB` (template); `ESMFold2` runs single-sequence prediction (`fast` default, `main` revision, `auto` device). Writes model, confidence/DOPE metadata, and provenance. |
 | `check` | `supercharge-protein check PDB [--json PATH]` | Read-only check of atom records, chains, missing heavy atoms, disulfide S–S geometry, and heavy-atom clashes. Exits non-zero on blocking issues without creating directories. |
 | `prepare` | `supercharge-protein prepare PDB -o DIR [--ph 7.4] [--protonation {propka,fixed}] [--uniprot-record JSON]` | Repairs missing heavy atoms with PDBFixer (retaining supplied heavy coordinates), maps canonical UniProt disulfides to `CYX` when `--uniprot-record` is supplied, and assigns histidine states (`HID`/`HIE`/`HIP`) via PROPKA (or retains input states with `fixed`). |
+| `pack-library` | `supercharge-protein pack-library --dir DIR --mode {cationize,anionize,mixed} --template NAME:PARENT:CONTEXT:GROUPS:CHARGE [--allow-partial] [--fixed-ion ...]` | Packages custom `.lib` + `*.frcmod` templates for `--parameters`: fixes `tleap` `elmnt = -1` entries automatically, checks integer formal charges, writes `manifest.json` with SHA-256 digests, and verifies OpenMM `ff14SB` compilation ([guide](CUSTOM_PARAMETERS.md)). |
 
 ### Input PDB requirements
 

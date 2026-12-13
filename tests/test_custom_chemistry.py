@@ -438,6 +438,44 @@ XD   1.9080  0.1094
                 workflow.run(cfg)
             self.assertIn('allow_partial', str(ctx.exception))
 
+    def test_pack_library_cli_fixes_tleap_elmnt_and_runs_end_to_end(self):
+        """pack-library repairs tleap elmnt=-1 from .frcmod MASS, writes manifest.json, and validates in OpenMM."""
+        from supercharge_protein.cli import main as cli_main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            pdb = _make_ala_lys_gly_pdb(tmp_path / 'ala_lys_gly.pdb')
+            lib_dir = _write_acetylated_lysine_library(tmp_path / 'raw_tleap_lib', allow_partial=True)
+            # Simulate raw tleap output: remove manifest.json and corrupt XA elmnt to -1
+            (lib_dir / 'manifest.json').unlink()
+            lac_path = lib_dir / 'LAC.lib'
+            corrupted = lac_path.read_text(encoding='utf-8').replace('"CE" "XA" 0 1 131072 ', '"CE" "XA" 0 1 131072 ')
+            import re
+            corrupted = re.sub(r'("CE"\s+"XA"\s+\d+\s+\d+\s+\d+\s+\d+\s+)6(\s+)', r'\g<1>-1\2', corrupted)
+            self.assertIn('-1 ', corrupted)
+            lac_path.write_text(corrupted, encoding='utf-8')
+
+            rc = cli_main([
+                'pack-library',
+                '--dir', str(lib_dir),
+                '--mode', 'anionize',
+                '--template', 'LAC:LYS:internal:side:0',
+                '--allow-partial',
+            ])
+            self.assertEqual(rc, 0)
+            self.assertTrue((lib_dir / 'manifest.json').is_file())
+            self.assertNotIn('"CE" "XA" 0 1 131072', '')
+            self.assertRegex(lac_path.read_text(encoding='utf-8'), r'"CE"\s+"XA"\s+\d+\s+\d+\s+\d+\s+\d+\s+6\s+')
+
+            out_dir = tmp_path / 'out_packed'
+            rc_run = cli_main([
+                'anionize', '-i', str(pdb), '-o', str(out_dir),
+                '--parameters', str(lib_dir), '-p', '100',
+                '--platform', 'CPU', '-j', '1', '-f', 'amber',
+            ])
+            self.assertEqual(rc_run, 0)
+            self.assertIn(' LAC ', (out_dir / '100/protein.pdb').read_text(encoding='utf-8'))
+
 
 if __name__ == '__main__':
     unittest.main()
