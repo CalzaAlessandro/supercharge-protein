@@ -145,6 +145,42 @@ To verify a fresh local installation immediately on the bundled peptides
 python examples/quickstart/run_quickstart.py --mode both --output-dir work/quickstart
 ```
 
+## Input PDB requirements & preparation
+
+`cationize`, `anionize`, and `mix` expect a **clean, protein-only PDB** (or a
+protein-only `--topology` + `--coordinates` pair) containing canonical amino
+acids (`≥ 2` residues per chain), a single coordinate model, no alternate
+locations (`altLoc`), no waters/ions/ligands (`HETATM`), no missing backbone
+segments, no severe heavy-atom overlaps (`< 0.5 Å`), and explicit histidine
+states (`HID`/`HIE`/`HIP`). Hydrogens are optional on input — `cationize`,
+`anionize`, and `mix` build and minimize them automatically at the `0%` baseline.
+
+Recommended preparation pipeline for raw crystal or NMR structures:
+
+```sh
+# 1. Download PDB + linked UniProt metadata/disulfides (optional)
+supercharge-protein fetch --pdb 1AKI -o downloaded
+
+# 2. Audit any PDB before modifying it (read-only; lists exact errors & fixes)
+supercharge-protein check my_protein.pdb
+
+# 3. Repair missing side-chain/OXT heavy atoms, verify CYX, assign HID/HIE/HIP
+supercharge-protein prepare my_protein.pdb \
+  --uniprot-record downloaded/uniprot.json -o prepared
+```
+
+`prepare` is intentionally conservative (`0.0 Å` drift on supplied heavy atoms):
+it repairs missing side-chain/terminal atoms via PDBFixer, cross-checks
+disulfides (`CYX`/`SSBOND`) against UniProt, and assigns initial histidine
+tautomers via PROPKA — it never silently deletes ligands, picks an NMR `MODEL`,
+resolves `altLoc` conformers, or invents missing loops. If `check` reports
+missing loops/residues, rebuild them first with `supercharge-protein model`
+(`MODELLER` or `ESMFold2`, or an external modeler); if your structure contains
+waters, ligands, or cofactors, strip them before `prepare` and re-attach them to
+the exported topology afterward. See the full error-by-error troubleshooting
+table in [docs/CLI_REFERENCE.md](docs/CLI_REFERENCE.md#input-pdb-requirements-and-troubleshooting)
+and the step-by-step walkthrough in [docs/QUICKSTART.md](docs/QUICKSTART.md#2-running-on-your-own-protein).
+
 ## Core CLI flags
 
 `supercharge-protein cationize`, `anionize`, and `mix` share one consistent CLI

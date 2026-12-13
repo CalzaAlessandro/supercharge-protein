@@ -46,11 +46,16 @@ Every exported checkpoint contains `protein.pdb` plus `exports/` with Amber
 
 ## 2. Running on your own protein
 
+`supercharge-protein` requires a **clean, protein-only PDB** (canonical amino
+acids, single `MODEL`, no `altLoc`, no waters/ligands/ions, no chain breaks or
+`< 0.5 Å` heavy-atom clashes). Use `fetch` → clean → `check` → `prepare` once
+per protein before running `cationize`, `anionize`, or `mix`:
+
 ```sh
-# 1. Fetch a deposited PDB (and linked UniProt record when unique)
+# 1. Fetch a deposited PDB (and linked UniProt record/disulfides when unique)
 supercharge-protein fetch --pdb 1AKI -o downloaded
 
-# 2. Keep clean protein-only coordinates (MODEL 1, altLoc A or blank)
+# 2. Keep clean protein-only coordinates (MODEL 1, altLoc A or blank, no HETATM)
 python3 -c '
 from pathlib import Path
 lines, in_m1 = [], True
@@ -64,17 +69,32 @@ for line in Path("downloaded/1AKI.pdb").read_text().splitlines():
 Path("protein_only.pdb").write_text("\n".join(lines) + "\n")
 '
 
-# 3. Repair missing heavy atoms (PDBFixer), verify disulfides, assign His (PROPKA)
+# 3. Audit the cleaned PDB (read-only; catches clashes, gaps, bad SSBOND, non-standard residues)
+supercharge-protein check protein_only.pdb
+
+# 4. Repair missing side-chain/OXT atoms (PDBFixer), verify disulfides, assign His (PROPKA)
 supercharge-protein prepare protein_only.pdb \
   --uniprot-record downloaded/uniprot.json \
   -o prepared
 
-# 4a. Progressive cationization (0, 25, 50, 75, 100%)
+# 5a. Progressive cationization (0, 25, 50, 75, 100%)
 supercharge-protein cationize -i prepared/protein.pdb -o series_cat -f amber openmm gromacs
 
-# 4b. Progressive anionization (0, 25, 50, 75, 100%)
+# 5b. Progressive anionization (0, 25, 50, 75, 100%)
 supercharge-protein anionize -i prepared/protein.pdb -o series_ani -f amber openmm gromacs
 ```
+
+> **If `check` reports errors:**
+> - **Missing side chains / `OXT` / unspecified `HIS` / missing hydrogens:**
+>   proceed directly to `prepare` (it repairs missing side-chain/terminal atoms
+>   and assigns `HID`/`HIE`/`HIP` without moving existing heavy atoms).
+> - **Missing loops or backbone (`peptide_chain_gap`):** rebuild first with
+>   `supercharge-protein model --method modeller` (or `esmfold`) using
+>   `downloaded/uniprot.fasta`, then re-run `check` and `prepare`.
+> - **Other issues (waters/ligands, `MSE`, `altLoc`, multi-`MODEL`, `< 0.5 Å` clashes):**
+>   see the error-by-error troubleshooting table in
+>   [docs/CLI_REFERENCE.md](CLI_REFERENCE.md#input-pdb-requirements-and-troubleshooting)
+>   (and Section 6 for re-attaching ligands/cofactors after supercharging).
 
 For crystal structures headed into molecular docking, add
 `--restraint-atoms heavy` so all unmodified native heavy atoms stay anchored

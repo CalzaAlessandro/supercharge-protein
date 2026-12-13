@@ -26,19 +26,44 @@ Installing the package also provides backward-compatible `cationize-protein` and
 Run `supercharge-protein <command> --help` for full option lists on helper
 commands.
 
-### Input PDB requirements
+### Input PDB requirements and troubleshooting
 
-`prepare` and supercharging commands expect a **protein-only** PDB (`ATOM`
-records, optional `SSBOND`/`TER`):
+`prepare`, `cationize`, `anionize`, and `mix` expect a **clean, protein-only**
+PDB (`ATOM` records, optional `SSBOND`/`TER`, `≥ 2` residues per chain). Always
+start with the read-only preflight check:
 
-| Input issue | Resolution |
-|---|---|
-| Water, ions, glycans, ligands | Strip before `prepare`; re-attach after supercharging (Section 6) |
-| Alternate locations (`altLoc`) | Keep conformer `A` (or blank) and clear column 17 |
-| NMR ensembles (`MODEL`) | Extract `MODEL 1` only |
-| Missing loops or residues | Rebuild with `model` (`MODELLER` / `ESMFold2`), then `prepare` |
-| Close crystal contacts | `prepare` runs PROPKA on a temporary copy (`0.0 Å` heavy drift) |
-| Multimers & insertion codes | Original chains, numbering, and insertion codes preserved |
+```sh
+# Optional: download RCSB PDB + UniProt FASTA/disulfides
+supercharge-protein fetch --pdb 1AKI -o downloaded
+
+# Read-only audit (exits non-zero on blocking errors; --json for full report)
+supercharge-protein check protein_only.pdb --json check_report.json
+
+# Conservative repair (0.0 Å heavy drift): missing side chains/OXT, CYX, HID/HIE/HIP
+supercharge-protein prepare protein_only.pdb \
+  --uniprot-record downloaded/uniprot.json -o prepared
+```
+
+`prepare` repairs only **missing side-chain and `OXT` heavy atoms**, checks
+UniProt disulfides (`CYX`), and assigns initial histidine states
+(`HID`/`HIE`/`HIP` via PROPKA, or keeps supplied states with
+`--protonation fixed`). It intentionally refuses to guess missing loops, pick
+between `altLoc` conformers or NMR `MODEL`s, delete ligands, or mutate
+non-standard residues silently.
+
+| `check` issue / symptom | Severity | What it means & how to fix it |
+|---|---|---|
+| `missing_heavy_atoms` (side chain) / `missing_terminal_oxygen` | Error / Warn | **Fixed automatically by `prepare`** (PDBFixer inserts only missing atoms at `0.0 Å` drift on existing heavy atoms) |
+| `histidine_tautomer_unspecified` (`HIS`) | Warning | **Fixed automatically by `prepare`** (PROPKA assigns `HID`/`HIE`/`HIP` at `--ph 7.4`) |
+| `missing_hydrogens` | Warning | Safe to keep; `cationize`/`anionize`/`mix` add and minimize hydrogens at baseline (`0%`) |
+| `unsupported_residue` (`HOH`, ions, ligands, glycans, `MSE`, `PTR`) | Error | Strip `HETATM` solvent/ions/ligands before `prepare` (re-attach after supercharging — Section 6); convert `MSE` → `MET` if appropriate |
+| `alternate_locations` (`altLoc`) | Error | Keep a single conformer (`A` or blank) per residue and clear column 17 before `prepare` (see snippet in [QUICKSTART.md](QUICKSTART.md#2-running-on-your-own-protein)) |
+| `multiple_models` (NMR `MODEL`/`ENDMDL`) | Error | Extract a single coordinate model (e.g., `MODEL 1`) into a separate PDB |
+| `peptide_chain_gap` / missing backbone or loops | Error | Rebuild missing segments with `supercharge-protein model --method {modeller,esmfold}` (or AlphaFold/MODELLER) before `prepare`; insert `TER` at true chain breaks |
+| `severe_steric_clash` (`< 0.5 Å`) / `duplicate_atom` | Error | Remove duplicated atom records or relax/fix overlapping crystal coordinates before `prepare` |
+| `single_residue_chain` | Error | Every chain/segment must have `≥ 2` covalently linked residues; remove isolated 1-residue fragments |
+| `disulfide_geometry` / `unpaired_cyx` / `invalid_disulfide_declaration` | Error | Verify `SSBOND` residue IDs and `SG–SG` distance (`1.7–2.5 Å`), or pass `--uniprot-record downloaded/uniprot.json` to `prepare` |
+| Multimers & insertion codes | Supported | Original chains, numbering, and PDB insertion codes are preserved end-to-end |
 
 ---
 
