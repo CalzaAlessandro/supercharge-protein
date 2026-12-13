@@ -1,0 +1,42 @@
+# supercharge-protein cationize run settings
+# Use with: supercharge-protein cationize --config run_cationize.toml
+
+[input]
+pdb = "1n5u_native_ready.pdb"
+
+[output]
+directory = "hsa_cationized_series"
+percentages = [25, 50, 75, 100]
+formats = ["amber"]
+export_every_step = false
+keep_maps = false
+
+[chemistry]
+mode = "cationize"
+force_field = "ff14SB"
+protonation = "propka"
+ph = 7.4
+
+[electrostatics]
+solver = "coulomb"
+temperature_K = 298.0
+solvent_dielectric = 78.5
+salt_M = 0.15
+probe_radius_A = 1.369
+sampling_spacing_A = 1.0
+sphere_radius_A = 5.0
+
+[minimization]
+engine = "openmm"
+platform = "auto"
+threads = "auto"
+restraint_atoms = "backbone"
+restraint_kcal_mol_A2 = 10.0
+tolerance_kcal_mol_A = 0.1
+max_iterations = 20000
+
+[sterics]
+beam_width = 8
+
+[selection]
+relaxed_ranking = false

@@ -1,0 +1,159 @@
+!!index array str
+ "CXZ"
+!entry.CXZ.unit.atoms table  str name  str type  int typex  int resx  int flags  int seq  int elmnt  dbl chg
+ "N" "N" 0 1 131072 1 7 -0.513487
+ "H1" "H" 0 1 131072 2 1 0.296909
+ "CA" "CX" 0 1 131072 3 6 0.098046
+ "HA" "H1" 0 1 131072 4 1 -0.021129
+ "CB" "2C" 0 1 131072 5 -1 0.088136
+ "HB2" "H1" 0 1 131072 6 1 0.064709
+ "HB3" "H1" 0 1 131072 7 1 0.064709
+ "SG" "S" 0 1 131072 8 16 -0.237218
+ "C" "C" 0 1 131072 9 6 0.517574
+ "O" "O" 0 1 131072 10 8 -0.540210
+ "T1" "C" 0 1 131072 11 6 0.623334
+ "T2" "O" 0 1 131072 12 8 -0.521031
+ "T3" "CT" 0 1 131072 13 6 -0.056610
+ "T4" "CT" 0 1 131072 14 6 -0.072785
+ "T5" "C" 0 1 131072 15 6 0.901785
+ "T6" "O2" 0 1 131072 16 8 -0.847592
+ "T7" "O2" 0 1 131072 17 8 -0.847592
+ "HT31" "HC" 0 1 131072 18 1 0.013016
+ "HT32" "HC" 0 1 131072 19 1 0.013016
+ "HT41" "HC" 0 1 131072 20 1 -0.011791
+ "HT42" "HC" 0 1 131072 21 1 -0.011791
+!entry.CXZ.unit.atomspertinfo table  str pname  str ptype  int ptypex  int pelmnt  dbl pchg
+ "N" "N" 0 -1 0.0
+ "H1" "H" 0 -1 0.0
+ "CA" "CX" 0 -1 0.0
+ "HA" "H1" 0 -1 0.0
+ "CB" "2C" 0 -1 0.0
+ "HB2" "H1" 0 -1 0.0
+ "HB3" "H1" 0 -1 0.0
+ "SG" "S" 0 -1 0.0
+ "C" "C" 0 -1 0.0
+ "O" "O" 0 -1 0.0
+ "T1" "C" 0 -1 0.0
+ "T2" "O" 0 -1 0.0
+ "T3" "CT" 0 -1 0.0
+ "T4" "CT" 0 -1 0.0
+ "T5" "C" 0 -1 0.0
+ "T6" "O2" 0 -1 0.0
+ "T7" "O2" 0 -1 0.0
+ "HT31" "HC" 0 -1 0.0
+ "HT32" "HC" 0 -1 0.0
+ "HT41" "HC" 0 -1 0.0
+ "HT42" "HC" 0 -1 0.0
+!entry.CXZ.unit.boundbox array dbl
+ -1.000000
+ 0.0
+ 0.0
+ 0.0
+ 0.0
+!entry.CXZ.unit.childsequence single int
+ 2
+!entry.CXZ.unit.connect array int
+ 0
+ 9
+!entry.CXZ.unit.connectivity table  int atom1x  int atom2x  int flags
+ 1 2 1
+ 1 3 1
+ 1 11 1
+ 3 4 1
+ 3 5 1
+ 3 9 1
+ 5 6 1
+ 5 7 1
+ 5 8 1
+ 9 10 2
+ 11 12 2
+ 11 13 1
+ 13 14 1
+ 13 18 1
+ 13 19 1
+ 14 15 1
+ 14 20 1
+ 14 21 1
+ 15 16 2
+ 15 17 1
+!entry.CXZ.unit.hierarchy table  str abovetype  int abovex  str belowtype  int belowx
+ "U" 0 "R" 1
+ "R" 1 "A" 1
+ "R" 1 "A" 2
+ "R" 1 "A" 3
+ "R" 1 "A" 4
+ "R" 1 "A" 5
+ "R" 1 "A" 6
+ "R" 1 "A" 7
+ "R" 1 "A" 8
+ "R" 1 "A" 9
+ "R" 1 "A" 10
+ "R" 1 "A" 11
+ "R" 1 "A" 12
+ "R" 1 "A" 13
+ "R" 1 "A" 14
+ "R" 1 "A" 15
+ "R" 1 "A" 16
+ "R" 1 "A" 17
+ "R" 1 "A" 18
+ "R" 1 "A" 19
+ "R" 1 "A" 20
+ "R" 1 "A" 21
+!entry.CXZ.unit.name single str
+ "CXZ"
+!entry.CXZ.unit.positions table  dbl x  dbl y  dbl z
+ 1.913334 0.685694 0.556310
+ 2.435871 1.567481 0.506305
+ 1.141495 0.264732 -0.583582
+ 0.212237 -0.126131 -0.213720
+ 0.837163 1.373532 -1.591741
+ 1.742883 1.722417 -2.076515
+ 0.184213 0.969607 -2.353095
+ 0.093822 2.904617 -0.921334
+ 1.763456 -0.916484 -1.336709
+ 1.071464 -1.785253 -1.788982
+ 1.660875 0.183322 1.812168
+ 0.814641 -0.661809 1.966918
+ 2.563563 0.732701 2.890513
+ 2.318858 0.203603 4.296066
+ 3.294851 0.824655 5.341129
+ 4.194485 1.532809 4.875918
+ 3.051189 0.520269 6.506983
+ 3.589832 0.533123 2.601270
+ 2.480107 1.816020 2.888633
+ 1.300026 0.404596 4.612187
+ 2.431581 -0.876670 4.319679
+!entry.CXZ.unit.residueconnect table  int c1x  int c2x  int c3x  int c4x  int c5x  int c6x
+ 0 9 8 0 0 0
+!entry.CXZ.unit.residues table  str name  int seq  int childseq  int startatomx  str restype  int imagingx
+ "CXZ" 1 22 1 "?" 0
+!entry.CXZ.unit.residuesPdbSequenceNumber array int
+ 0
+!entry.CXZ.unit.solventcap array dbl
+ -1.000000
+ 0.0
+ 0.0
+ 0.0
+ 0.0
+!entry.CXZ.unit.velocities table  dbl x  dbl y  dbl z
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0

@@ -1,0 +1,159 @@
+!!index array str
+ "ALZ"
+!entry.ALZ.unit.atoms table  str name  str type  int typex  int resx  int flags  int seq  int elmnt  dbl chg
+ "N" "N" 0 1 131072 1 7 -0.720584
+ "H1" "H" 0 1 131072 2 1 0.339881
+ "CA" "CX" 0 1 131072 3 6 0.210782
+ "HA" "H1" 0 1 131072 4 1 0.040383
+ "CB" "CT" 0 1 131072 5 6 -0.303868
+ "HB1" "HC" 0 1 131072 6 1 0.084620
+ "HB2" "HC" 0 1 131072 7 1 0.084620
+ "HB3" "HC" 0 1 131072 8 1 0.084620
+ "C" "C" 0 1 131072 9 6 0.477369
+ "O" "O" 0 1 131072 10 8 -0.530300
+ "T1" "C" 0 1 131072 11 6 0.829938
+ "T2" "O" 0 1 131072 12 8 -0.613485
+ "T3" "CT" 0 1 131072 13 6 -0.209337
+ "T4" "CT" 0 1 131072 14 6 -0.033758
+ "T5" "C" 0 1 131072 15 6 0.888952
+ "T6" "O2" 0 1 131072 16 8 -0.842395
+ "T7" "O2" 0 1 131072 17 8 -0.842395
+ "HT31" "HC" 0 1 131072 18 1 0.051785
+ "HT32" "HC" 0 1 131072 19 1 0.051785
+ "HT41" "HC" 0 1 131072 20 1 -0.024306
+ "HT42" "HC" 0 1 131072 21 1 -0.024306
+!entry.ALZ.unit.atomspertinfo table  str pname  str ptype  int ptypex  int pelmnt  dbl pchg
+ "N" "N" 0 -1 0.0
+ "H1" "H" 0 -1 0.0
+ "CA" "CX" 0 -1 0.0
+ "HA" "H1" 0 -1 0.0
+ "CB" "CT" 0 -1 0.0
+ "HB1" "HC" 0 -1 0.0
+ "HB2" "HC" 0 -1 0.0
+ "HB3" "HC" 0 -1 0.0
+ "C" "C" 0 -1 0.0
+ "O" "O" 0 -1 0.0
+ "T1" "C" 0 -1 0.0
+ "T2" "O" 0 -1 0.0
+ "T3" "CT" 0 -1 0.0
+ "T4" "CT" 0 -1 0.0
+ "T5" "C" 0 -1 0.0
+ "T6" "O2" 0 -1 0.0
+ "T7" "O2" 0 -1 0.0
+ "HT31" "HC" 0 -1 0.0
+ "HT32" "HC" 0 -1 0.0
+ "HT41" "HC" 0 -1 0.0
+ "HT42" "HC" 0 -1 0.0
+!entry.ALZ.unit.boundbox array dbl
+ -1.000000
+ 0.0
+ 0.0
+ 0.0
+ 0.0
+!entry.ALZ.unit.childsequence single int
+ 2
+!entry.ALZ.unit.connect array int
+ 0
+ 9
+!entry.ALZ.unit.connectivity table  int atom1x  int atom2x  int flags
+ 1 2 1
+ 1 3 1
+ 1 11 1
+ 3 4 1
+ 3 5 1
+ 3 9 1
+ 5 6 1
+ 5 7 1
+ 5 8 1
+ 9 10 2
+ 11 12 2
+ 11 13 1
+ 13 14 1
+ 13 18 1
+ 13 19 1
+ 14 15 1
+ 14 20 1
+ 14 21 1
+ 15 16 2
+ 15 17 1
+!entry.ALZ.unit.hierarchy table  str abovetype  int abovex  str belowtype  int belowx
+ "U" 0 "R" 1
+ "R" 1 "A" 1
+ "R" 1 "A" 2
+ "R" 1 "A" 3
+ "R" 1 "A" 4
+ "R" 1 "A" 5
+ "R" 1 "A" 6
+ "R" 1 "A" 7
+ "R" 1 "A" 8
+ "R" 1 "A" 9
+ "R" 1 "A" 10
+ "R" 1 "A" 11
+ "R" 1 "A" 12
+ "R" 1 "A" 13
+ "R" 1 "A" 14
+ "R" 1 "A" 15
+ "R" 1 "A" 16
+ "R" 1 "A" 17
+ "R" 1 "A" 18
+ "R" 1 "A" 19
+ "R" 1 "A" 20
+ "R" 1 "A" 21
+!entry.ALZ.unit.name single str
+ "ALZ"
+!entry.ALZ.unit.positions table  dbl x  dbl y  dbl z
+ 0.334688 -0.720546 -0.753042
+ 1.126357 -1.273200 -1.058621
+ -0.981250 -1.075184 -1.231832
+ -1.365253 -0.292742 -1.874346
+ -0.918282 -2.385372 -2.016066
+ -0.546170 -3.195597 -1.397695
+ -1.906088 -2.652455 -2.372096
+ -0.264365 -2.276994 -2.876041
+ -2.022845 -1.193550 -0.117441
+ -3.156943 -0.846894 -0.300827
+ 0.588602 0.446252 -0.073820
+ -0.315660 1.191432 0.190229
+ 2.036261 0.612746 0.333405
+ 2.379363 1.887469 1.089898
+ 3.889634 1.969153 1.465575
+ 4.218681 3.011654 2.029611
+ 4.573297 0.984922 1.161022
+ 2.655633 0.542427 -0.556173
+ 2.316644 -0.248728 0.931780
+ 1.792669 1.959740 2.001106
+ 2.120663 2.763644 0.503283
+!entry.ALZ.unit.residueconnect table  int c1x  int c2x  int c3x  int c4x  int c5x  int c6x
+ 0 9 0 0 0 0
+!entry.ALZ.unit.residues table  str name  int seq  int childseq  int startatomx  str restype  int imagingx
+ "ALZ" 1 22 1 "?" 0
+!entry.ALZ.unit.residuesPdbSequenceNumber array int
+ 0
+!entry.ALZ.unit.solventcap array dbl
+ -1.000000
+ 0.0
+ 0.0
+ 0.0
+ 0.0
+!entry.ALZ.unit.velocities table  dbl x  dbl y  dbl z
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0

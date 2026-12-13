@@ -1,0 +1,688 @@
+{
+  "schema": 1,
+  "forcefield": "ff14SB-compatible",
+  "fixed_introduced_carboxylate": true,
+  "templates": [
+    {
+      "name": "LSU",
+      "parent": "LYS",
+      "context": "internal",
+      "modified_groups": [
+        "side"
+      ],
+      "formal_charge": -1,
+      "source_unit": "LYS",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.9999980000000002,
+      "library_sha256": "614445bd26c7bfc4f7cf6731d9f95476d951be7526515243f26b95939f95b42b",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.028403180942139283
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.0272549615897487
+        }
+      ]
+    },
+    {
+      "name": "LSN",
+      "parent": "LYS",
+      "context": "n_terminal",
+      "modified_groups": [
+        "side"
+      ],
+      "formal_charge": 0,
+      "source_unit": "NLYS",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -9.99999999744261e-07,
+      "library_sha256": "56cde19bdcd530c9689b16ec27942c3f32567d96da996b2bd4d650e7bbfe1010",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.03013654119386412
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.03194687674830174
+        }
+      ]
+    },
+    {
+      "name": "LSC",
+      "parent": "LYS",
+      "context": "c_terminal",
+      "modified_groups": [
+        "side"
+      ],
+      "formal_charge": -2,
+      "source_unit": "CLYS",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -2.000001,
+      "library_sha256": "bc20a62c7647041080352cf56988cdc558d9249c59e909cdad7a9c2ff8a9db45",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.013424897707951433
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.014652132935924647
+        }
+      ]
+    },
+    {
+      "name": "LYZ",
+      "parent": "LYS",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": 0,
+      "source_unit": "NLYS",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -3.2959746043559335e-16,
+      "library_sha256": "0ab53c123f8ec299f9a990d5b6f19f902959d34a9988a0aabada383935f5b823",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.027150297963720583
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.028231963377650514
+        }
+      ]
+    },
+    {
+      "name": "LSB",
+      "parent": "LYS",
+      "context": "n_terminal",
+      "modified_groups": [
+        "side",
+        "terminal"
+      ],
+      "formal_charge": -2,
+      "source_unit": "NLYS",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -2.0,
+      "library_sha256": "1acf8b31c213b791570006d8aa21ae9409655af9e3f67e2cf5e5b79e9ab9949a",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.013754010412874086
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.013869205037416132
+        }
+      ]
+    },
+    {
+      "name": "ALZ",
+      "parent": "ALA",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NALA",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.9999990000000003,
+      "library_sha256": "2d7b738409213c6b3647598a9a08a68b67ee814083c8b3cfe4e5e5407520a590",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.021313642491239525
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.02450479438468908
+        }
+      ]
+    },
+    {
+      "name": "ARZ",
+      "parent": "ARG",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": 0,
+      "source_unit": "NARG",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.0000000001259002e-06,
+      "library_sha256": "1244061e3b61af0b88b9d5bc8a62ef2d132ad4105a6a7e468dea66703ab538fd",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.030196127378148533
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.030613323410556927
+        }
+      ]
+    },
+    {
+      "name": "ANZ",
+      "parent": "ASN",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NASN",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.9999989999999996,
+      "library_sha256": "1274dbbc9f978f3ad3a20105eb5bc123fd25cd5ba964aecc3aab1d6b70a4a641",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.017950244174337333
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.018122003030517145
+        }
+      ]
+    },
+    {
+      "name": "ASZ",
+      "parent": "ASP",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -2,
+      "source_unit": "NASP",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -2.0000000000000004,
+      "library_sha256": "96f842a5963297f804ea8b957ad065f6a459ee0bed6760461ca17fed93d96962",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.014176341931479458
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.014793695763330818
+        }
+      ]
+    },
+    {
+      "name": "CYZ",
+      "parent": "CYS",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NCYS",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.9999980000000004,
+      "library_sha256": "0f23ee96ae88cac145df547e473b33deab864e824d5f9a7cb24ca3604f8d46d5",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.028823988832495286
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.02942967560213164
+        }
+      ]
+    },
+    {
+      "name": "GNZ",
+      "parent": "GLN",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NGLN",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.0000010000000001,
+      "library_sha256": "eb128222007ede567a05585642ab09775a9b4192b7b964f02ca04cbcc2ddd90f",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.0206998328086197
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.022851689779983576
+        }
+      ]
+    },
+    {
+      "name": "GLZ",
+      "parent": "GLU",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -2,
+      "source_unit": "NGLU",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.9999999999999998,
+      "library_sha256": "8a2a686d92f69a79812bdf67642d10d4bedf05d28d6008189f5c790c8d0da719",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.015463159255213453
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.014282654418568996
+        }
+      ]
+    },
+    {
+      "name": "GYZ",
+      "parent": "GLY",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NGLY",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.0000010000000001,
+      "library_sha256": "ceadd5da5ca0509ddb9afc93bf90a06cec44559b1bc2743d1a689ae1c52c7bf6",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.022184165159613623
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.02574398669431915
+        }
+      ]
+    },
+    {
+      "name": "HEZ",
+      "parent": "HIE",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NHIE",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.0000009999999997,
+      "library_sha256": "e95bf5b1c190d2cd56ee541484011e03c8301fc1ee10ecc01c823f6446987d67",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.024459994300578533
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.022812395143614553
+        }
+      ]
+    },
+    {
+      "name": "ILZ",
+      "parent": "ILE",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NILE",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.000001,
+      "library_sha256": "a1a4e534de9e2e4dbb0ab25dfda8def904627b04cc5c2c816c6b48b56c8866df",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.020115794891726883
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.018574935027468088
+        }
+      ]
+    },
+    {
+      "name": "LEZ",
+      "parent": "LEU",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NLEU",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.999999,
+      "library_sha256": "99a3c4fe8e834e2d6464d53cab02dc1081f81e983a415a1faa95b04a4060a448",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.020335352421496974
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.022732659885692307
+        }
+      ]
+    },
+    {
+      "name": "MTZ",
+      "parent": "MET",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NMET",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.000002,
+      "library_sha256": "7c1e600aa44f377b52ded0c705876f3d385f56284fddc11eee2c6bd7ce45d311",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.029925827659438294
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.030547272171047267
+        }
+      ]
+    },
+    {
+      "name": "PHZ",
+      "parent": "PHE",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NPHE",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.9999989999999999,
+      "library_sha256": "43613563d5f48e22beef3a10810c34f29b36baa0c3e1b81a0d4875d4ee5efc9d",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.02365452866481544
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.024830811013279462
+        }
+      ]
+    },
+    {
+      "name": "PRZ",
+      "parent": "PRO",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NPRO",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.000002,
+      "library_sha256": "d4c2cde9d96d62a82addacfd865d662dcc98c1962840714c0f103f4b475fc4d0",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.02080285710527745
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.024260424746960697
+        }
+      ]
+    },
+    {
+      "name": "SEZ",
+      "parent": "SER",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NSER",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.999998,
+      "library_sha256": "93e106129e5344caeb4d1ab8f48b68fbdaae132095c78dd631dd5e0c787fb8e6",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.02409148281168965
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.027049357344183008
+        }
+      ]
+    },
+    {
+      "name": "THZ",
+      "parent": "THR",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NTHR",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.9999999999999999,
+      "library_sha256": "4e0a46100175cf55163e310996364425d70870ba2289b2b357345f9c75195ab8",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.022095670696350444
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.019561425955222613
+        }
+      ]
+    },
+    {
+      "name": "TRZ",
+      "parent": "TRP",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NTRP",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.0000029999999998,
+      "library_sha256": "9b8fdcefe128c02ba249a72ba387148c38cec0e85a2467bb93f096c4fdf2a8dc",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.024706514337965592
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.02573236408552155
+        }
+      ]
+    },
+    {
+      "name": "TYZ",
+      "parent": "TYR",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NTYR",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.9999999999999998,
+      "library_sha256": "0e84151dbc1f2b8d38005972940624f3c44087f0bb6fffc6cf3199003b34514a",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.02364674278809976
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.021191770947704008
+        }
+      ]
+    },
+    {
+      "name": "VAZ",
+      "parent": "VAL",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NVAL",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.9999980000000002,
+      "library_sha256": "e1aa6719fa6671898a830c64ea424725aa0b80e70d4908891d4e59659f1e1fa4",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.0219621473311637
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.02248152521706154
+        }
+      ]
+    },
+    {
+      "name": "HDZ",
+      "parent": "HID",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NHID",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.000001,
+      "library_sha256": "5546aa0a5a85525bb94af610a92ac0124a60cb92e51d44d824abd40faf68332b",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.0245113783598812
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.02395396074125729
+        }
+      ]
+    },
+    {
+      "name": "HPZ",
+      "parent": "HIP",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": 0,
+      "source_unit": "NHIP",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": 1.1909960864753266e-16,
+      "library_sha256": "3f3107244ab16832d2c9ceb37a98f90a86e9df395da49dd82fc39298e12046d6",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.03668197662449336
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.0331364040655338
+        }
+      ]
+    },
+    {
+      "name": "CXZ",
+      "parent": "CYX",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NCYX",
+      "disulfide": true,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.000002,
+      "library_sha256": "00e67ce82e93ddac916f26a04103c9a832cc7c7e4ee269f6452008c19422e9a4",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.034116099743230405
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.04234316337918866
+        }
+      ]
+    },
+    {
+      "name": "CMZ",
+      "parent": "CYM",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -2,
+      "source_unit": "NCYM",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.9999990000000003,
+      "library_sha256": "d252666eed270b9bf5c71fef9ae8e90faf1a325eef79b076fcb95b19cb4b18ad",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.017377235954591192
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.01915360221113603
+        }
+      ]
+    }
+  ],
+  "custom_frcmod": {
+    "file": "anionize_torsions.frcmod",
+    "sha256": "0eae91665c1b9440adc1eb840407ed56025e03d5fd3b9602c85f1b9ab36a86f3",
+    "custom_atom_types": [
+      "ZC"
+    ],
+    "note": "ZC clones Amber CT on CE of succinylated lysine (LSU/LSN/LSC/LSB) and replaces only CT-ZC-N-C (tA) with the wB97XD/6-311++G(d,p) SMD water relaxed-scan fit; native PRO/HYP/PRZ CT-CT-N-C is untouched."
+  }
+}

@@ -1,0 +1,350 @@
+"""Protein force-field profiles and explicit transfer of custom RESP products.
+
+OpenMM is an engine, not a force field. Product RESP charges are retained across
+profiles; alternate profiles transfer native protein parameters by analogy.
+ff19SB backbone type identity is inherited from the parent residue so CMAP is
+not silently lost when the product has a new three-letter residue name.
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+import math
+import os
+from pathlib import Path
+import re
+import xml.etree.ElementTree as E
+
+from .modes import infer_mode_from_library, mode_spec
+
+_PROFILES = {
+    'ff14SB': dict(xml='amber14/protein.ff14SB.xml', water='TIP3P', cmap=False),
+    'ff19SB': dict(xml='amber19/protein.ff19SB.xml', water='OPC', cmap=True),
+    'ff99SBildn': dict(xml='amber99sbildn.xml', water='TIP3P', cmap=False),
+}
+
+
+def profile(name):
+    if name not in _PROFILES:
+        raise ValueError('Unknown protein force field: ' + str(name))
+    return dict(name=name, **_PROFILES[name])
+
+
+def data_directory():
+    import openmm.app
+    return Path(openmm.app.__file__).parent / 'data'
+
+
+def force_field_status(name):
+    spec = profile(name)
+    try:
+        exists = (data_directory() / spec['xml']).is_file()
+    except ImportError:
+        exists = False
+    return dict(
+        **spec,
+        available=exists,
+        parameter_family='Amber protein + fixed custom RESP charges + JC/ZC torsion frcmod',
+        validation_scope='ff14SB/ff19SB/ff99SBildn capped-model and Amber 25 tleap checks across all 60 templates',
+    )
+
+
+@lru_cache(maxsize=16)
+def _parsed_native_xml(path_str, mtime_ns, size):
+    """Cache read-only native force-field XML trees keyed by file stamp."""
+    return E.parse(path_str).getroot()
+
+
+def _element_for_mass(mass):
+    nearest = min(((1.008, 'H'), (12.01, 'C'), (14.01, 'N'), (16.00, 'O'), (32.06, 'S')),
+                  key=lambda item: abs(item[0] - mass))
+    if abs(nearest[0] - mass) > 1.0:
+        raise ValueError(f'Unsupported custom atom type mass in frcmod: {mass}')
+    return nearest[1]
+
+
+def _parse_frcmod(path):
+    """Parse MASS, BOND, ANGLE, DIHE, and NONB sections from an Amber frcmod file."""
+    sections = {'MASS': [], 'BOND': [], 'ANGLE': [], 'DIHE': [], 'NONB': []}
+    current = None
+    lines = Path(path).read_text(encoding='utf-8').splitlines()
+    for line in lines[1:]:
+        head = line.strip().split()[0].upper() if line.strip() else ''
+        if head in ('MASS', 'BOND', 'ANGLE', 'DIHE', 'IMPROPER', 'NONB', 'NONBON'):
+            current = 'NONB' if head == 'NONBON' else (head if head in sections else None)
+            continue
+        if not current or not line.strip():
+            continue
+        if current == 'MASS':
+            parts = line.split()
+            sections['MASS'].append((parts[0], float(parts[1])))
+        elif current == 'BOND':
+            m = re.match(r'^([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})\s+([\d.+-]+)\s+([\d.+-]+)', line)
+            if m:
+                sections['BOND'].append((m.group(1).strip(), m.group(2).strip(), float(m.group(3)), float(m.group(4))))
+        elif current == 'ANGLE':
+            m = re.match(r'^([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})\s+([\d.+-]+)\s+([\d.+-]+)', line)
+            if m:
+                sections['ANGLE'].append((m.group(1).strip(), m.group(2).strip(), m.group(3).strip(),
+                                          float(m.group(4)), float(m.group(5))))
+        elif current == 'DIHE':
+            m = re.match(
+                r'^([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})'
+                r'\s+(\d+)\s+([\d.+-]+)\s+([\d.+-]+)\s+([\d.+-]+)',
+                line,
+            )
+            if m:
+                sections['DIHE'].append((
+                    (m.group(1).strip(), m.group(2).strip(), m.group(3).strip(), m.group(4).strip()),
+                    int(m.group(5)), float(m.group(6)), float(m.group(7)), float(m.group(8)),
+                ))
+        elif current == 'NONB':
+            parts = line.split()
+            sections['NONB'].append((parts[0], float(parts[1]), float(parts[2])))
+    return sections
+
+
+def load_frcmod_bundle(folder):
+    """Merge any bundled *.frcmod files in ``folder``."""
+    merged = {'MASS': [], 'BOND': [], 'ANGLE': [], 'DIHE': [], 'NONB': []}
+    for path in sorted(Path(folder).glob('*.frcmod')):
+        parsed = _parse_frcmod(path)
+        for key in merged:
+            merged[key].extend(parsed[key])
+    return merged
+
+
+def append_frcmod_xml(root, bundle, native, *, include_nonbonded=True):
+    """Append custom atom types and bonded/torsion terms from ``bundle`` to an OpenMM ForceField XML."""
+    if not any(bundle.values()):
+        return {}, {}
+    native_types = list(native.find('AtomTypes'))
+    class_prefix = 'protein-' if any((t.get('class') or '').startswith('protein-') for t in native_types) else ''
+    type_prefix = 'protein-' if any((t.get('name') or '').startswith('protein-') for t in native_types) else ''
+
+    def cls(token):
+        return '' if token == 'X' else class_prefix + token
+
+    atom_types_el = root.find('AtomTypes')
+    if atom_types_el is None:
+        atom_types_el = E.SubElement(root, 'AtomTypes')
+    extra_types, extra_nb = {}, {}
+    for name, mass in bundle['MASS']:
+        tname = type_prefix + name
+        el = E.SubElement(atom_types_el, 'Type', name=tname, **{'class': class_prefix + name},
+                          element=_element_for_mass(mass), mass=f'{mass:.4f}')
+        extra_types[tname] = el
+
+    if bundle['BOND']:
+        bonds_el = root.find('HarmonicBondForce')
+        if bonds_el is None:
+            bonds_el = E.SubElement(root, 'HarmonicBondForce')
+        for a, b, k_amber, req in bundle['BOND']:
+            E.SubElement(bonds_el, 'Bond', class1=cls(a), class2=cls(b),
+                         length=f'{req * 0.1:.6f}', k=f'{k_amber * 836.8:.6f}')
+
+    if bundle['ANGLE']:
+        angles_el = root.find('HarmonicAngleForce')
+        if angles_el is None:
+            angles_el = E.SubElement(root, 'HarmonicAngleForce')
+        for a, b, c, k_amber, deg in bundle['ANGLE']:
+            E.SubElement(angles_el, 'Angle', class1=cls(a), class2=cls(b), class3=cls(c),
+                         angle=f'{math.radians(deg):.10f}', k=f'{k_amber * 8.368:.6f}')
+
+    if bundle['DIHE']:
+        dihe_el = root.find('PeriodicTorsionForce')
+        if dihe_el is None:
+            dihe_el = E.SubElement(root, 'PeriodicTorsionForce', ordering='amber')
+        grouped = {}
+        for quad, idivf, pk, phase_deg, pn in bundle['DIHE']:
+            grouped.setdefault(quad, []).append((abs(int(round(pn))), math.radians(phase_deg), (pk / idivf) * 4.184))
+        for (a, b, c, d), terms in grouped.items():
+            attrs = {'class1': cls(a), 'class2': cls(b), 'class3': cls(c), 'class4': cls(d)}
+            for idx, (per, phase_rad, k_kj) in enumerate(terms, 1):
+                attrs[f'periodicity{idx}'] = str(per)
+                attrs[f'phase{idx}'] = f'{phase_rad:.10f}'
+                attrs[f'k{idx}'] = f'{k_kj:.10f}'
+            E.SubElement(dihe_el, 'Proper', **attrs)
+
+    if bundle['NONB']:
+        nb_native = native.find('NonbondedForce')
+        nb_el = root.find('NonbondedForce')
+        if include_nonbonded and nb_el is None:
+            nb_el = E.SubElement(root, 'NonbondedForce', **nb_native.attrib)
+            if any(a.tag == 'UseAttributeFromResidue' for a in nb_native):
+                E.SubElement(nb_el, 'UseAttributeFromResidue', name='charge')
+        for name, rmin, eps in bundle['NONB']:
+            sigma = rmin * 2.0 * (2.0 ** (-1.0 / 6.0)) * 0.1
+            epsilon = eps * 4.184
+            tname = type_prefix + name
+            nb_row = E.Element('Atom', type=tname, sigma=f'{sigma:.16g}', epsilon=f'{epsilon:.16g}')
+            extra_nb[tname] = nb_row
+            if include_nonbonded:
+                if class_prefix:
+                    E.SubElement(nb_el, 'Atom', **{'class': class_prefix + name},
+                                 sigma=f'{sigma:.16g}', epsilon=f'{epsilon:.16g}')
+                else:
+                    nb_el.append(nb_row)
+    return extra_types, extra_nb
+
+
+def custom_xml(folder, force_field, names=None, *, data_dir=None, mode=None):
+    from .catalog import by_name
+    from .off import read_units
+    from .topology import _REUSED_MAPS
+
+    resolved_mode = infer_mode_from_library(folder) if mode is None else mode
+    spec_mode = mode_spec(resolved_mode)
+    xml_path = Path(data_dir or data_directory()) / profile(force_field)['xml']
+    stamp = os.stat(xml_path)
+    native = _parsed_native_xml(os.fspath(xml_path), stamp.st_mtime_ns, stamp.st_size)
+    types = {t.get('name'): t for t in native.find('AtomTypes')}
+    templates = {r.get('name'): {a.get('name'): a.get('type') for a in r.findall('Atom')}
+                 for r in native.find('Residues')}
+    nb = native.find('NonbondedForce')
+    per_residue_charge = any(a.tag == 'UseAttributeFromResidue' and a.get('name') == 'charge' for a in nb)
+    root = E.Element('ForceField')
+    custom_types = E.SubElement(root, 'AtomTypes')
+    bundle = load_frcmod_bundle(folder)
+    extra_types, extra_nb = append_frcmod_xml(root, bundle, native, include_nonbonded=per_residue_charge)
+    types.update(extra_types)
+    residues = E.SubElement(root, 'Residues')
+    output_nb = None
+    if not per_residue_charge:
+        output_nb = E.SubElement(root, 'NonbondedForce', **nb.attrib)
+
+    def normalized(value):
+        return value.removeprefix('protein-')
+
+    def basic_type(amber_type, atomic_number):
+        aliases = {'2C': 'CT', '3C': 'CT', 'CX': 'CT', 'C8': 'CT', 'CO': 'C'}
+        symbols = {1: 'H', 6: 'C', 7: 'N', 8: 'O', 16: 'S'}
+        for wanted in (amber_type, aliases.get(amber_type, amber_type)):
+            matches = [name for name, row in types.items()
+                       if normalized(row.get('class', '')) == wanted
+                       and row.get('element') == symbols[atomic_number]]
+            preferred = 'protein-' + wanted
+            if preferred in matches:
+                return preferred
+            if matches:
+                return matches[0]
+        raise ValueError(f'{force_field}: no supported protein type for {amber_type}')
+
+    def nonbonded(type_name):
+        if type_name in extra_nb:
+            return extra_nb[type_name]
+        cls = types[type_name].get('class')
+        for row in nb:
+            if row.tag == 'Atom' and (row.get('type') == type_name or row.get('class') == cls):
+                return row
+        raise ValueError('Missing native nonbonded definition for ' + type_name)
+
+    found = []
+    for library in sorted(Path(folder).glob('*.lib')):
+        name = library.stem
+        if names is not None and name not in names:
+            continue
+        spec = by_name(name, mode=resolved_mode)
+        source_name = ('N' if spec['context'] == 'n_terminal' else 'C' if spec['context'] == 'c_terminal' else '') + spec['parent']
+        cym_fallback = source_name not in templates and spec['parent'] == 'CYM'
+        if cym_fallback:
+            source_name = ('N' if spec['context'] == 'n_terminal' else 'C' if spec['context'] == 'c_terminal' else '') + 'CYS'
+        if source_name not in templates:
+            raise ValueError(f'{force_field}: native parent template {source_name} is unavailable')
+        parent = templates[source_name]
+        mapping = _REUSED_MAPS.get(spec.get('reused_from'), {}) if resolved_mode == 'cationize' else {}
+        inverse = {new: old for old, new in mapping.items()}
+        unit = read_units(library)[name]
+        residue = E.SubElement(residues, 'Residue', name=name)
+        if resolved_mode == 'anionize':
+            changed = (
+                ({'NZ', 'CB', 'CG', 'CD', 'CE'} if 'side' in spec['modified_groups'] else set())
+                | ({'N'} if 'terminal' in spec['modified_groups'] else set())
+                | ({'CB', 'SG'} if cym_fallback else set())
+            )
+        else:
+            changed = (
+                ({'CG', 'CD', 'OD1', 'OE1'} if 'side' in spec['modified_groups'] else set())
+                | ({'O'} if 'terminal' in spec['modified_groups'] else set())
+                | ({'CB', 'SG'} if cym_fallback else set())
+            )
+        for atom in unit['atoms']:
+            role = inverse.get(atom['name'], atom['name'])
+            type_name = parent.get(role) if atom['atomic_number'] != 1 and role not in changed else None
+            type_name = type_name or basic_type(atom['amber_type'], atom['atomic_number'])
+            if not per_residue_charge:
+                unique = f'{spec_mode.type_prefix}-{name}-{atom["name"]}'
+                attributes = dict(types[type_name].attrib)
+                attributes['name'] = unique
+                E.SubElement(custom_types, 'Type', **attributes)
+                parameters = nonbonded(type_name)
+                E.SubElement(output_nb, 'Atom', type=unique, charge=str(atom['initial_template_charge_e']),
+                             sigma=parameters.get('sigma'), epsilon=parameters.get('epsilon'))
+                type_name = unique
+            E.SubElement(residue, 'Atom', name=atom['name'], type=type_name,
+                         charge=str(atom['initial_template_charge_e']))
+        for i, j in unit['bonds']:
+            E.SubElement(residue, 'Bond', atomName1=unit['atoms'][i]['name'], atomName2=unit['atoms'][j]['name'])
+        if spec['context'] != 'n_terminal':
+            E.SubElement(residue, 'ExternalBond', atomName=mapping.get('N', 'N'))
+        if spec['context'] != 'c_terminal':
+            E.SubElement(residue, 'ExternalBond', atomName=mapping.get('C', 'C'))
+        if spec['parent'] == 'CYX':
+            E.SubElement(residue, 'ExternalBond', atomName='SG')
+        found.append(name)
+    if names is not None and set(found) != set(names):
+        raise ValueError('One or more requested custom templates are unavailable')
+    return E.tostring(root, encoding='unicode')
+
+
+def check_bonded_coverage(system, topology):
+    """Fail when a bond or angle of the topology has no force-field term."""
+    bonds = sum(f.getNumBonds() for f in system.getForces() if type(f).__name__ == 'HarmonicBondForce')
+    angles = sum(f.getNumAngles() for f in system.getForces() if type(f).__name__ == 'HarmonicAngleForce')
+    degree = {}
+    edges = list(topology.bonds())
+    for first, second in edges:
+        degree[first.index] = degree.get(first.index, 0) + 1
+        degree[second.index] = degree.get(second.index, 0) + 1
+    expected_angles = sum(d * (d - 1) // 2 for d in degree.values())
+    if bonds != len(edges) or angles != expected_angles:
+        raise ValueError(f'Force field lacks parameters: {bonds}/{len(edges)} bond and '
+                         f'{angles}/{expected_angles} angle terms; check the atom types of the residue templates')
+
+
+@lru_cache(maxsize=32)
+def _cached_forcefield(folder_str, force_field, implicit, names_key, stamp, mode):
+    """Build and cache OpenMM ForceField objects across repeated steps."""
+    import io
+    from openmm.app import ForceField
+
+    del stamp
+    names = None if names_key is None else list(names_key)
+    if force_field == 'ff14SB':
+        from .openmm_backend import template_xml
+        files = ['amber14/protein.ff14SB.xml']
+        if implicit:
+            files.append('implicit/gbn2.xml')
+        return ForceField(*files, io.StringIO(template_xml(folder_str, names, mode=mode)))
+    files = [profile(force_field)['xml']]
+    if implicit:
+        files.append('implicit/gbn2.xml')
+    return ForceField(*files, io.StringIO(custom_xml(folder_str, force_field, names, mode=mode)))
+
+
+def load_forcefield(folder, force_field='ff14SB', implicit=False, names=None, *, mode=None):
+    """Return a cached OpenMM ForceField invalidated if any loaded library file changes."""
+    profile(force_field)
+    folder_path = Path(folder).resolve()
+    resolved_mode = infer_mode_from_library(folder_path) if mode is None else mode
+    names_key = None if names is None else tuple(sorted(set(names)))
+    if names_key is None:
+        lib_paths = sorted(folder_path.glob('*.lib'))
+    else:
+        lib_paths = [folder_path / f'{name}.lib' for name in names_key]
+    lib_paths = list(lib_paths) + sorted(folder_path.glob('*.frcmod'))
+    stamp = tuple(
+        (p.name, st.st_mtime_ns, st.st_size) if p.is_file() else (p.name, None, None)
+        for p in lib_paths
+        for st in ((p.stat(),) if p.is_file() else (None,))
+    )
+    return _cached_forcefield(os.fspath(folder_path), force_field, bool(implicit), names_key, stamp, resolved_mode)

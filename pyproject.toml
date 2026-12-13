@@ -1,0 +1,68 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "supercharge-protein"
+version = "1.0.0"
+description = "Unified progressive protein cationization (carboxyl amidation) and anionization (amine succinylation) with Amber, OpenMM, and GROMACS exports."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11,<3.15"
+authors = [
+    { name = "Alessandro Calza" },
+]
+keywords = ["protein", "supercharging", "cationization", "anionization", "molecular-dynamics", "amber", "openmm", "gromacs"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Topic :: Scientific/Engineering :: Chemistry",
+]
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "ParmEd>=4.3",
+    "openmm>=8.6,<8.7",
+    "propka>=3.5,<4",
+    "pdbfixer>=1.12,<2",
+]
+
+[project.optional-dependencies]
+cuda = ["openmm[cuda12]>=8.6,<8.7"]
+parameterization = ["rdkit>=2024.3"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+supercharge-protein = "supercharge_protein.cli:main"
+cationize-protein = "supercharge_protein.cli:main_cationize"
+anionize-protein = "supercharge_protein.cli:main_anionize"
+
+[project.urls]
+Homepage = "https://github.com/CalzaAlessandro/supercharge-protein"
+Repository = "https://github.com/CalzaAlessandro/supercharge-protein"
+Issues = "https://github.com/CalzaAlessandro/supercharge-protein/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/supercharge_protein"]
+
+[tool.hatch.build.targets.wheel.shared-data]
+"parameters/cationize" = "share/supercharge-protein/parameters/cationize"
+"parameters/anionize" = "share/supercharge-protein/parameters/anionize"
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/parameters",
+    "/config/install-manifest.json",
+    "/README.md",
+    "/LICENSE",
+    "/CITATION.cff",
+    "/pyproject.toml",
+]

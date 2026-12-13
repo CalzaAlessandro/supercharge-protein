@@ -1,0 +1,34 @@
+Custom alkyl-amide CH2 carbon type (ZC) for anionize-protein succinylated lysine CE
+MASS
+ZC 12.01  0.878         same as CT; sp3 CH2 carbon alpha to amide N (unused in Amber/OpenMM)
+
+BOND
+ZC-CT  310.0    1.526   same as CT-CT (Amber parm10/ff14SB)
+ZC-N   337.0    1.449   same as CT-N  (Amber parm10/ff14SB)
+ZC-H1  340.0    1.090   same as CT-H1 (Amber parm10/ff14SB)
+
+ANGLE
+CT-ZC-N    80.0    109.70   same as CT-CT-N  (Amber parm10/ff14SB)
+CT-ZC-H1   50.0    109.50   same as CT-CT-H1 (Amber parm10/ff14SB)
+N -ZC-H1   50.0    109.50   same as N -CT-H1 (Amber parm10/ff14SB)
+H1-ZC-H1   35.0    109.50   same as H1-CT-H1 (Amber parm10/ff14SB)
+ZC-N -C    50.0    121.90   same as CT-N -C  (Amber parm10/ff14SB)
+ZC-N -H    50.0    118.04   same as CT-N -H  (Amber parm10/ff14SB)
+CT-CT-ZC   40.0    109.50   same as CT-CT-CT (Amber parm10/ff14SB)
+HC-CT-ZC   50.0    109.50   same as HC-CT-CT (Amber parm10/ff14SB)
+
+DIHE
+X -CT-ZC-X   9    1.400     0.000    3.0   same as X-CT-CT-X   (Amber parm10/ff14SB)
+X -ZC-N -X   6    0.000     0.000    2.0   same as X-CT-N-X    (Amber parm10/ff14SB)
+CT-CT-CT-ZC  1    0.180     0.000   -3.0   same as CT-CT-CT-CT (Amber parm10/ff14SB)
+CT-CT-CT-ZC  1    0.250   180.000   -2.0   same as CT-CT-CT-CT (Amber parm10/ff14SB)
+CT-CT-CT-ZC  1    0.200   180.000    1.0   same as CT-CT-CT-CT (Amber parm10/ff14SB)
+HC-CT-CT-ZC  1    0.160     0.000    3.0   same as HC-CT-CT-CT (Amber parm10/ff14SB)
+CT-ZC-N -C   1    0.233   180.000   -1.0   fitted to wB97XD/6-311++G(d,p) SMD water tA scan
+CT-ZC-N -C   1    0.128     0.000   -2.0   fitted to wB97XD/6-311++G(d,p) SMD water tA scan
+CT-ZC-N -C   1    0.126     0.000    3.0   fitted to wB97XD/6-311++G(d,p) SMD water tA scan
+
+IMPROPER
+
+NONB
+ZC   1.9080  0.1094   same as CT (Amber parm10/ff14SB)

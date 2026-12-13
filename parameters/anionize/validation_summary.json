@@ -1,0 +1,4487 @@
+{
+  "catalog_templates": 28,
+  "accepted_templates": 28,
+  "templates": [
+    {
+      "name": "LSU",
+      "parent": "LYS",
+      "context": "internal",
+      "modified_groups": [
+        "side"
+      ],
+      "formal_charge": -1,
+      "source_unit": "LYS",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.9999980000000002,
+      "library_sha256": "4f8abf78821945f7ab22e3968dfafbe9451265ac064814fa3f3c5ea0d0fa5296",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.028403180942139283
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.0272549615897487
+        }
+      ],
+      "fit": {
+        "name": "LSU",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "4f8abf78821945f7ab22e3968dfafbe9451265ac064814fa3f3c5ea0d0fa5296",
+        "charge": -0.9999980000000002,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.028403180942139283
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.0272549615897487
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "2f4417a7477ba46cdd003eb77c152a6edf8be753894a5f73b71e611e71b59f78",
+            "points": 11055
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "2ab08831c8a2274328617366a6e6a870a7f0d32205b3349ecdbd605831634639",
+            "points": 11202
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "a51281b120c484e5e6474cd6c07f9430656dd789806fba3073e40fbc269b184f",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "e64c775092e5216ad34ff457d47e458aa84916251df617b65a0e7a6761e33c9d",
+          "extended": "57b3baeb585ac168fc650474c2a5a746c2b210dcc0c4e3b58a2e37b2ec6f6bef"
+        }
+      },
+      "export_validation": {
+        "name": "LSU",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "d6ca6b4cd6c324142f2ff67a6d471fdefdc9aa1ff64c98291954b8a11965cde8",
+        "library_sha256": "4f8abf78821945f7ab22e3968dfafbe9451265ac064814fa3f3c5ea0d0fa5296",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -89.74793031563216,
+            "n_atoms": 43,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -497.73773760650795,
+            "n_atoms": 43,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -117.4004237530926,
+            "n_atoms": 43,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -525.3902310439684,
+            "n_atoms": 43,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -88.16295109877049,
+            "n_atoms": 43,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -47.71329255435029,
+            "n_atoms": 43,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -460.3266906196142,
+            "n_atoms": 43,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -107.29979730401416,
+            "n_atoms": 43,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -519.9131953692781,
+            "n_atoms": 43,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -49.267350828635635,
+            "n_atoms": 43,
+            "n_bonds": 42
+          }
+        ]
+      }
+    },
+    {
+      "name": "LSN",
+      "parent": "LYS",
+      "context": "n_terminal",
+      "modified_groups": [
+        "side"
+      ],
+      "formal_charge": 0,
+      "source_unit": "NLYS",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -9.99999999744261e-07,
+      "library_sha256": "d3609de3f0f179674ce97455206e2c3392282f30cc9b5e398679b7f4c9dd17c2",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.03013654119386412
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.03194687674830174
+        }
+      ],
+      "fit": {
+        "name": "LSN",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "d3609de3f0f179674ce97455206e2c3392282f30cc9b5e398679b7f4c9dd17c2",
+        "charge": -9.99999999744261e-07,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.03013654119386412
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.03194687674830174
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "00b43fe85dd5390462b6bd22125e26fe4e267c6af49d3e9771f3f6a1a6255bcd",
+            "points": 10158
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "670985248634325fe98046b36e40c48dce14f76812e776b1ff4e53e505a05b56",
+            "points": 10113
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "a7ed6692c3ce7376f5904b7f2d566230ed12712ff21636e2f61373b25bc3265f",
+        "fit_code_sha256": "59bc5e0420a88e49b4cce8a2f87327ca00f51bb7d106fd02e82c6b418fbaab12",
+        "qm_input_sha256": {
+          "alpha": "36dbd237f566b1f4b2bdf21d11639e4fc315dcd1050268c346abd3d55552fa3f",
+          "extended": "abca2cb1e3bd7bf06f50e5d381d2cd9b08adda63a5939789e04059cc4d780648"
+        }
+      },
+      "export_validation": {
+        "name": "LSN",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "442dc6627af1d35d23f191f5b91e827a065ffea6704c5ec55b0811f9e2b47a59",
+        "library_sha256": "d3609de3f0f179674ce97455206e2c3392282f30cc9b5e398679b7f4c9dd17c2",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 338.2078475524447,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -191.05779459686573,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 338.2078475524447,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -191.05779459686573,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 338.20742213411535,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 316.70694950503633,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -177.71606611830754,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 316.70694950503633,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -177.71606611830754,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 316.7064381122059,
+            "n_atoms": 39,
+            "n_bonds": 38
+          }
+        ]
+      }
+    },
+    {
+      "name": "LSC",
+      "parent": "LYS",
+      "context": "c_terminal",
+      "modified_groups": [
+        "side"
+      ],
+      "formal_charge": -2,
+      "source_unit": "CLYS",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -2.000001,
+      "library_sha256": "4440994ed860215c9502122a1f5beea41206ceea28fa1c9181942608c9be4ac3",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.013424897707951433
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.014652132935924647
+        }
+      ],
+      "fit": {
+        "name": "LSC",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "4440994ed860215c9502122a1f5beea41206ceea28fa1c9181942608c9be4ac3",
+        "charge": -2.000001,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.013424897707951433
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.014652132935924647
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "c341880e6ecfb817e460175d960651af869adbdacc9415cb5ce163a17092bce1",
+            "points": 10388
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "769a7354f8b91ff203ce0716408fa827a7f64f0c4da4963ecdffc2c9b781b267",
+            "points": 10331
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "9c2a4c258fccc88d60345eb8a7b6eaacb0d02a3b814c48c0186ab1f100cdbea5",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "e8e1a6c95a3cdf5828187e63a5b1ce79f96c06083f55e82b503096c484f009c9",
+          "extended": "e184877686dfd59788838cdb0edb8a1058d72a7a8fe9caa7f837c126a7b260af"
+        }
+      },
+      "export_validation": {
+        "name": "LSC",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "885fe42e0ee930188b4cd4c2a584fc45ced8352aa374c14584378ce1cff30e4c",
+        "library_sha256": "4440994ed860215c9502122a1f5beea41206ceea28fa1c9181942608c9be4ac3",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 224.23735287980432,
+            "n_atoms": 38,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -589.0608172024678,
+            "n_atoms": 38,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 224.23735287980432,
+            "n_atoms": 38,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -589.0608172024678,
+            "n_atoms": 38,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 225.76922726389637,
+            "n_atoms": 38,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 263.698090205322,
+            "n_atoms": 38,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -542.0706206014272,
+            "n_atoms": 38,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 263.698090205322,
+            "n_atoms": 38,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -542.0706206014272,
+            "n_atoms": 38,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 262.16802879356726,
+            "n_atoms": 38,
+            "n_bonds": 37
+          }
+        ]
+      }
+    },
+    {
+      "name": "LYZ",
+      "parent": "LYS",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": 0,
+      "source_unit": "NLYS",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -3.2959746043559335e-16,
+      "library_sha256": "0ab53c123f8ec299f9a990d5b6f19f902959d34a9988a0aabada383935f5b823",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.027150297963720583
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.028231963377650514
+        }
+      ],
+      "fit": {
+        "name": "LYZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "0ab53c123f8ec299f9a990d5b6f19f902959d34a9988a0aabada383935f5b823",
+        "charge": -3.2959746043559335e-16,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.027150297963720583
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.028231963377650514
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "dd55e39f2d9167d250bb0240975a0f56ef711be79d71a81fbbee3b1396739d01",
+            "points": 10131
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "de9a22b9c50d16246d3dd070362fd130f8c04dea69a22d513ff3277ff2733542",
+            "points": 10151
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "086f390fdf0471c35c2a0709488cc493fc215d1008e976890bc465f79b74a9db",
+        "fit_code_sha256": "59bc5e0420a88e49b4cce8a2f87327ca00f51bb7d106fd02e82c6b418fbaab12",
+        "qm_input_sha256": {
+          "alpha": "e86131a1451e8c679ee8d51bf03f21ed7d3459e6ed3400fdc11079e3b0725717",
+          "extended": "7bfe65f65fc70f43714adc280a59aa1e706df061ffb0b97d153ea4870e057e28"
+        }
+      },
+      "export_validation": {
+        "name": "LYZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "8a99209fa00bae252279916fddac8336dd15e910c5a3522e41d21836fa6a26cd",
+        "library_sha256": "0ab53c123f8ec299f9a990d5b6f19f902959d34a9988a0aabada383935f5b823",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 83.02362883126372,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -446.4214585763515,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 83.02362883126372,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -446.4214585763515,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 84.33813127591972,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 63.15357657831455,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -442.94557149814875,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 63.15357657831455,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -442.94557149814875,
+            "n_atoms": 39,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 60.29529341104589,
+            "n_atoms": 39,
+            "n_bonds": 38
+          }
+        ]
+      }
+    },
+    {
+      "name": "LSB",
+      "parent": "LYS",
+      "context": "n_terminal",
+      "modified_groups": [
+        "side",
+        "terminal"
+      ],
+      "formal_charge": -2,
+      "source_unit": "NLYS",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -2.0,
+      "library_sha256": "61ee480933432e7cbf23f0062ca4740d8b92763382a9110a625814a852af1db2",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.013754010412874086
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.013869205037416132
+        }
+      ],
+      "fit": {
+        "name": "LSB",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "61ee480933432e7cbf23f0062ca4740d8b92763382a9110a625814a852af1db2",
+        "charge": -2.0,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.013754010412874086
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.013869205037416132
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "5f51dce147ebbbfcfb1883277ecc2dbf528c1004776d3c6467daa1b070f90be6",
+            "points": 12802
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "a75705b033d89f4d458b9f7519f6d6cf5d74061d7a7fc56e599d43a1a55ac363",
+            "points": 12851
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "e1f97b672bdc0cb661672ac887ecc9961d27143afe4b99e87c6ffe3bf5d5b5b2",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "5d7640e4494070604b0994e8711ba331a2a279d5b33dda1b947bd92742ea6f3d",
+          "extended": "34868ebcf466ecd6be5348f82a57c90e3360708fd6632fe1294e9a64d7ba106e"
+        }
+      },
+      "export_validation": {
+        "name": "LSB",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "2377a89d33f84a8ee0ffdb70eb968ca01e80924db31ed484832840f9b037b4ff",
+        "library_sha256": "61ee480933432e7cbf23f0062ca4740d8b92763382a9110a625814a852af1db2",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 142.82573978881777,
+            "n_atoms": 48,
+            "n_bonds": 47
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -690.4020538626371,
+            "n_atoms": 48,
+            "n_bonds": 47
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 142.82573978881777,
+            "n_atoms": 48,
+            "n_bonds": 47
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -690.4020538626371,
+            "n_atoms": 48,
+            "n_bonds": 47
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 142.5340773241219,
+            "n_atoms": 48,
+            "n_bonds": 47
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 140.45119576396726,
+            "n_atoms": 48,
+            "n_bonds": 47
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -689.9965254696206,
+            "n_atoms": 48,
+            "n_bonds": 47
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 140.45119576396726,
+            "n_atoms": 48,
+            "n_bonds": 47
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -689.9965254696206,
+            "n_atoms": 48,
+            "n_bonds": 47
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 141.45588054100102,
+            "n_atoms": 48,
+            "n_bonds": 47
+          }
+        ]
+      }
+    },
+    {
+      "name": "ALZ",
+      "parent": "ALA",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NALA",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.9999990000000003,
+      "library_sha256": "2d7b738409213c6b3647598a9a08a68b67ee814083c8b3cfe4e5e5407520a590",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.021313642491239525
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.02450479438468908
+        }
+      ],
+      "fit": {
+        "name": "ALZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "2d7b738409213c6b3647598a9a08a68b67ee814083c8b3cfe4e5e5407520a590",
+        "charge": -0.9999990000000003,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.021313642491239525
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.02450479438468908
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "03dc3e719c1b8ae93d00b7279d545b4f0c5bc190021bc7ced6f178d4c830b561",
+            "points": 7796
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "4d6496b8fb0b2bcea01e9a31e4dfbcacefc7eafb0e90f5208e66f376683b5942",
+            "points": 7808
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "11f0009cb04f8d11b60c512c4803f83f0f54f0dfb747b4f56d27d7e901cc67a6",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "7c6dfae04d460f85536b430755b4977e78073b72708b463760c1c1d49357b866",
+          "extended": "0cfbf42640946afe3f5421f4e03bbc9a19084be3e8e66570745036487bdbb3b8"
+        }
+      },
+      "export_validation": {
+        "name": "ALZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "d9dd8a87f58f1467498da01d0f2f0d35a6d67e75fa142321e108433471c8d482",
+        "library_sha256": "2d7b738409213c6b3647598a9a08a68b67ee814083c8b3cfe4e5e5407520a590",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 72.0563049166093,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -301.5568735845207,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 72.0563049166093,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -301.5568735845207,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 73.65278591610809,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 81.25949439641627,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -292.33825322734003,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 81.25949439641627,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -292.33825322734003,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 82.18811599638951,
+            "n_atoms": 27,
+            "n_bonds": 26
+          }
+        ]
+      }
+    },
+    {
+      "name": "ARZ",
+      "parent": "ARG",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": 0,
+      "source_unit": "NARG",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.0000000001259002e-06,
+      "library_sha256": "1244061e3b61af0b88b9d5bc8a62ef2d132ad4105a6a7e468dea66703ab538fd",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.030196127378148533
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.030613323410556927
+        }
+      ],
+      "fit": {
+        "name": "ARZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "1244061e3b61af0b88b9d5bc8a62ef2d132ad4105a6a7e468dea66703ab538fd",
+        "charge": -1.0000000001259002e-06,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.030196127378148533
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.030613323410556927
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "835ea4c8b9cfccaf19b259f7f280d6b6916aacbe2c90ed2e5056dbeb5fc026b9",
+            "points": 10261
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "cf17e0606e0c5bd78cd9defbc6d4c0443b0184fada6bbbdad0996415c22ea0ac",
+            "points": 10323
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "917030051026e8a310d08790f40de6ddc76bcfb416b644c8fe220c7c47382e02",
+        "fit_code_sha256": "59bc5e0420a88e49b4cce8a2f87327ca00f51bb7d106fd02e82c6b418fbaab12",
+        "qm_input_sha256": {
+          "alpha": "de1b32c317ded0642320014ce7f8c1213f2409a0bb700c02064d05a2c201f39a",
+          "extended": "f6bd368eb3f716c616120e4df1d04d94098d7c116c4bd44e08ee8b02c9b2328f"
+        }
+      },
+      "export_validation": {
+        "name": "ARZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "071659b8f31f8f3d83214955d73ea33e1553b550379824f69de4ab1643cfe24d",
+        "library_sha256": "1244061e3b61af0b88b9d5bc8a62ef2d132ad4105a6a7e468dea66703ab538fd",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -804.7984305143173,
+            "n_atoms": 41,
+            "n_bonds": 40
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -1260.4511748260188,
+            "n_atoms": 41,
+            "n_bonds": 40
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -804.7984305143173,
+            "n_atoms": 41,
+            "n_bonds": 40
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -1260.4511748260188,
+            "n_atoms": 41,
+            "n_bonds": 40
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -803.5278042164065,
+            "n_atoms": 41,
+            "n_bonds": 40
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -810.3036498597585,
+            "n_atoms": 41,
+            "n_bonds": 40
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -1264.9186834607108,
+            "n_atoms": 41,
+            "n_bonds": 40
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -810.3036498597585,
+            "n_atoms": 41,
+            "n_bonds": 40
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -1264.9186834607108,
+            "n_atoms": 41,
+            "n_bonds": 40
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -810.4699854000424,
+            "n_atoms": 41,
+            "n_bonds": 40
+          }
+        ]
+      }
+    },
+    {
+      "name": "ANZ",
+      "parent": "ASN",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NASN",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.9999989999999996,
+      "library_sha256": "1274dbbc9f978f3ad3a20105eb5bc123fd25cd5ba964aecc3aab1d6b70a4a641",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.017950244174337333
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.018122003030517145
+        }
+      ],
+      "fit": {
+        "name": "ANZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "1274dbbc9f978f3ad3a20105eb5bc123fd25cd5ba964aecc3aab1d6b70a4a641",
+        "charge": -0.9999989999999996,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.017950244174337333
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.018122003030517145
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "535ff896f5726b72c4c694a3ed2ef72f8652883ad2c817992d0b3eb1b0a8cc27",
+            "points": 8673
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "72d39810f5b960077f4d896bedc1a2ac18f87967f1054cbb9aa7dd5cef7239d5",
+            "points": 8680
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "946f1e24e83450bf5e4119914c3b0c79a6b55c81c6329b939bb5d408240ea2cf",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "e35012712145a9245d2f0f80adec3d03758ca9b2245916cc0ac343feb0fbd7be",
+          "extended": "d44cd77b7a8fcc2f9b62d0fd2d00363e662b737200f920bbd4f4f56bb9c5bd33"
+        }
+      },
+      "export_validation": {
+        "name": "ANZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "0b85ee56ac8e47180edab672b3f2116ee21b2a01d5e2621542009ca241437c19",
+        "library_sha256": "1274dbbc9f978f3ad3a20105eb5bc123fd25cd5ba964aecc3aab1d6b70a4a641",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -318.1840685007426,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -705.3680133965286,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -318.1840685007426,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -705.3680133965286,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -323.85291116580004,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -306.9641184259981,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -709.4506649286247,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -306.9641184259981,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -709.4506649286247,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -312.04946807974204,
+            "n_atoms": 31,
+            "n_bonds": 30
+          }
+        ]
+      }
+    },
+    {
+      "name": "ASZ",
+      "parent": "ASP",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -2,
+      "source_unit": "NASP",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -2.0000000000000004,
+      "library_sha256": "96f842a5963297f804ea8b957ad065f6a459ee0bed6760461ca17fed93d96962",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.014176341931479458
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.014793695763330818
+        }
+      ],
+      "fit": {
+        "name": "ASZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "96f842a5963297f804ea8b957ad065f6a459ee0bed6760461ca17fed93d96962",
+        "charge": -2.0000000000000004,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.014176341931479458
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.014793695763330818
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "183aa3551a21b146de0b45fc8e04ab8b4c4949007e81d8ad4fe4ca04e8e9f36f",
+            "points": 8541
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "9ac08f9522c3b0e88c169c1d594e04e4e2e8966002ae41f23191299a95119940",
+            "points": 8567
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "122df79a474b682a00e6d99b398fc9a124a6fcdff1897e86f0a885d236a60e29",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "7116ff78cb39e79abb51aceee2317e36978638067f65bcae3b6e6574c906280a",
+          "extended": "bbf9bfb70f343e662f83248b4d09b3330d11828e13e0824b5662faee6b477ed8"
+        }
+      },
+      "export_validation": {
+        "name": "ASZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "26fd34d992a55f557ec64864c1114b61aa3c6fee74ef627b6ceaad6aa3a008c8",
+        "library_sha256": "96f842a5963297f804ea8b957ad065f6a459ee0bed6760461ca17fed93d96962",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -164.25610404702257,
+            "n_atoms": 29,
+            "n_bonds": 28
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -1017.5943980977536,
+            "n_atoms": 29,
+            "n_bonds": 28
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -164.25610404702257,
+            "n_atoms": 29,
+            "n_bonds": 28
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -1017.5943980977536,
+            "n_atoms": 29,
+            "n_bonds": 28
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -166.42229663477963,
+            "n_atoms": 29,
+            "n_bonds": 28
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -156.51571903366298,
+            "n_atoms": 29,
+            "n_bonds": 28
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -1009.5019857010286,
+            "n_atoms": 29,
+            "n_bonds": 28
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -156.51571903366298,
+            "n_atoms": 29,
+            "n_bonds": 28
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -1009.5019857010286,
+            "n_atoms": 29,
+            "n_bonds": 28
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -157.76960386122659,
+            "n_atoms": 29,
+            "n_bonds": 28
+          }
+        ]
+      }
+    },
+    {
+      "name": "CYZ",
+      "parent": "CYS",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NCYS",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.9999980000000004,
+      "library_sha256": "0f23ee96ae88cac145df547e473b33deab864e824d5f9a7cb24ca3604f8d46d5",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.028823988832495286
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.02942967560213164
+        }
+      ],
+      "fit": {
+        "name": "CYZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "0f23ee96ae88cac145df547e473b33deab864e824d5f9a7cb24ca3604f8d46d5",
+        "charge": -0.9999980000000004,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.028823988832495286
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.02942967560213164
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "8d4371f525376946c40fa226b0e48efb22465d4b8d0be948662c724f8e753946",
+            "points": 8425
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "167be292ac7bf8fd24429094eb951d8330ff9a5eacae29ff1b6b160e1822d552",
+            "points": 8595
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "39b82fc85581c939673124354ab2d37bbde781ace515cf30ae7ca0bb2bdb1a7b",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "3bf52ade76cc1d3edeb0ca73b0b2ea7a7742ad8d343f5759c3364b316cc9e928",
+          "extended": "d2a77cf0a89a5be36a7d11cdb5ec23667ee464f5308a348f8c6841eaf6867513"
+        }
+      },
+      "export_validation": {
+        "name": "CYZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "f28865c40a2d1ed190300daa3ecaa6ab477d0d86cbb9037bce00ab1cd9f32b74",
+        "library_sha256": "0f23ee96ae88cac145df547e473b33deab864e824d5f9a7cb24ca3604f8d46d5",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 125.76172014943069,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -243.39802380796112,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 125.5299289956526,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -243.6298149617392,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 117.36365940733897,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 137.01774971010968,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -239.4562422098171,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 136.83407932169575,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -239.63991259823104,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 126.21885620994192,
+            "n_atoms": 28,
+            "n_bonds": 27
+          }
+        ]
+      }
+    },
+    {
+      "name": "GNZ",
+      "parent": "GLN",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NGLN",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.0000010000000001,
+      "library_sha256": "eb128222007ede567a05585642ab09775a9b4192b7b964f02ca04cbcc2ddd90f",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.0206998328086197
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.022851689779983576
+        }
+      ],
+      "fit": {
+        "name": "GNZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "eb128222007ede567a05585642ab09775a9b4192b7b964f02ca04cbcc2ddd90f",
+        "charge": -1.0000010000000001,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.0206998328086197
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.022851689779983576
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "28c20775a249e8ee44d557eae9a05f09ce20b8ccc2e60dfa5c0effb9351fbacf",
+            "points": 9339
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "06ba3945110d740b86cf15baa0e4a72fe687921c4f36f4bb995bbf4a5ee604f2",
+            "points": 9382
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "fc6dbf375cf8b39c6a1102191356af34445317fc5bc776ca714967364c2f4ed6",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "d66870d754981c25a116a5479ba76a48f654cc2d0b1113a107f5a695e5c1121e",
+          "extended": "8a101e7647539a853ddadabb58d74fcbd01eba0a1ea4e3df14ef8e1df6c5c0ba"
+        }
+      },
+      "export_validation": {
+        "name": "GNZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "e17f2bbce83d529dd6ffdb95f1d76ee455d83e6c0db485846c91bad353120db5",
+        "library_sha256": "eb128222007ede567a05585642ab09775a9b4192b7b964f02ca04cbcc2ddd90f",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -319.0004948412648,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -725.6220116265322,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -319.0004948412648,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -725.6220116265322,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -338.4548438677207,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -297.28302152496263,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -705.7793955148768,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -297.28302152496263,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -705.7793955148768,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -316.29877710139255,
+            "n_atoms": 34,
+            "n_bonds": 33
+          }
+        ]
+      }
+    },
+    {
+      "name": "GLZ",
+      "parent": "GLU",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -2,
+      "source_unit": "NGLU",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.9999999999999998,
+      "library_sha256": "8a2a686d92f69a79812bdf67642d10d4bedf05d28d6008189f5c790c8d0da719",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.015463159255213453
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.014282654418568996
+        }
+      ],
+      "fit": {
+        "name": "GLZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "8a2a686d92f69a79812bdf67642d10d4bedf05d28d6008189f5c790c8d0da719",
+        "charge": -1.9999999999999998,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.015463159255213453
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.014282654418568996
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "5c5818c756f353eccf040972815636da6580965fa1483b6f83628e8eec679dd3",
+            "points": 9058
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "f039f1b22ee970196710b12a1fa4e138f00477df8f16f954af7e16df828337aa",
+            "points": 9249
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "b77f816134f1340b9cd8dd6d925911d567748ea52b2e6ce676a4b22bb0635ead",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "6f4e79536a59a2f29830ffb610cb96c8239fcd0718fe71dcd14669fa0adb3e5e",
+          "extended": "13d2b5a44bffacb02d624b34f0adbaea7c7ec737c0020743a8acb8c77e064ece"
+        }
+      },
+      "export_validation": {
+        "name": "GLZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "8c0e937bd0d775203b0bbcc3dc8f537bf8556f5171ad559fa63090515db660c4",
+        "library_sha256": "8a2a686d92f69a79812bdf67642d10d4bedf05d28d6008189f5c790c8d0da719",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 173.1767272694286,
+            "n_atoms": 32,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -697.8100536136699,
+            "n_atoms": 32,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 173.1767272694286,
+            "n_atoms": 32,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -697.8100536136699,
+            "n_atoms": 32,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 157.5567569643989,
+            "n_atoms": 32,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 155.65675422194707,
+            "n_atoms": 32,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -713.9432916000925,
+            "n_atoms": 32,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 155.65675422194707,
+            "n_atoms": 32,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -713.9432916000925,
+            "n_atoms": 32,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 132.90553085873105,
+            "n_atoms": 32,
+            "n_bonds": 31
+          }
+        ]
+      }
+    },
+    {
+      "name": "GYZ",
+      "parent": "GLY",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NGLY",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.0000010000000001,
+      "library_sha256": "ceadd5da5ca0509ddb9afc93bf90a06cec44559b1bc2743d1a689ae1c52c7bf6",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.022184165159613623
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.02574398669431915
+        }
+      ],
+      "fit": {
+        "name": "GYZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "ceadd5da5ca0509ddb9afc93bf90a06cec44559b1bc2743d1a689ae1c52c7bf6",
+        "charge": -1.0000010000000001,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.022184165159613623
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.02574398669431915
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "ed415330472a21865052a6687a8786b1a621918b12e4af5daf7d07f3e00115eb",
+            "points": 7228
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "5738639eceb1326cc1c4559d03dd67db3aa804550679ab81950fb27b9d810d34",
+            "points": 7316
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "d0e7bd83f666fde432d3358ea440b6dbda979adada79376efec151fec01f107c",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "468c77c6bf7ea6fd6f0ecf552b9162b999b5a8dad2146b918e06cb42939020aa",
+          "extended": "be64d20fd949702042e4df9522288698ab22fe0b41848981e1df6951f5391711"
+        }
+      },
+      "export_validation": {
+        "name": "GYZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "2d4dfd3f6b48c0ba77684b37e56f7811f27d692e272a78f2b617406bd7da7c78",
+        "library_sha256": "ceadd5da5ca0509ddb9afc93bf90a06cec44559b1bc2743d1a689ae1c52c7bf6",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 115.52874952958787,
+            "n_atoms": 24,
+            "n_bonds": 23
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -260.96014870731045,
+            "n_atoms": 24,
+            "n_bonds": 23
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 115.52874952958787,
+            "n_atoms": 24,
+            "n_bonds": 23
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -260.96014870731045,
+            "n_atoms": 24,
+            "n_bonds": 23
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 115.47418469022445,
+            "n_atoms": 24,
+            "n_bonds": 23
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 121.19469761040294,
+            "n_atoms": 24,
+            "n_bonds": 23
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -254.27037498887762,
+            "n_atoms": 24,
+            "n_bonds": 23
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 121.19469761040294,
+            "n_atoms": 24,
+            "n_bonds": 23
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -254.27037498887762,
+            "n_atoms": 24,
+            "n_bonds": 23
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 121.15085298065614,
+            "n_atoms": 24,
+            "n_bonds": 23
+          }
+        ]
+      }
+    },
+    {
+      "name": "HEZ",
+      "parent": "HIE",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NHIE",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.0000009999999997,
+      "library_sha256": "e95bf5b1c190d2cd56ee541484011e03c8301fc1ee10ecc01c823f6446987d67",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.024459994300578533
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.022812395143614553
+        }
+      ],
+      "fit": {
+        "name": "HEZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "e95bf5b1c190d2cd56ee541484011e03c8301fc1ee10ecc01c823f6446987d67",
+        "charge": -1.0000009999999997,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.024459994300578533
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.022812395143614553
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "a2d01befc9ba86ffa8c55cf7aebecdfdfc57dad8eabf2e26aa1ebd7519079f19",
+            "points": 9386
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "8bdb66bfb7c43de54dc822b0515fa29d8f30dc8bd85f0d007438eb9a2847c5a2",
+            "points": 9434
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "e7577d55630aa9236cb28bdd895e28f2d61a7b44768c57de7dc2cf682d215cd8",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "48d4114d89845e9630979f166ea8198c7af26e49cb3ac75f5078dc82a5432d84",
+          "extended": "2ceefd47b59f3364809e62171fae800ba89bbff09e8543595bb911e3d472bbef"
+        }
+      },
+      "export_validation": {
+        "name": "HEZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "2d5d55f9ea70aebd7b3e68d544fe6f4483bad5d0e1c6526210b22a2d8b7f7134",
+        "library_sha256": "e95bf5b1c190d2cd56ee541484011e03c8301fc1ee10ecc01c823f6446987d67",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -80.89156796369865,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -497.7272792749986,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -80.89156796369865,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -497.7272792749986,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -89.70287402414675,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -95.52107828975917,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -510.6234738639015,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -95.52107828975917,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -510.6234738639015,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -108.59394239017385,
+            "n_atoms": 34,
+            "n_bonds": 34
+          }
+        ]
+      }
+    },
+    {
+      "name": "ILZ",
+      "parent": "ILE",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NILE",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.000001,
+      "library_sha256": "a1a4e534de9e2e4dbb0ab25dfda8def904627b04cc5c2c816c6b48b56c8866df",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.020115794891726883
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.018574935027468088
+        }
+      ],
+      "fit": {
+        "name": "ILZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "a1a4e534de9e2e4dbb0ab25dfda8def904627b04cc5c2c816c6b48b56c8866df",
+        "charge": -1.000001,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.020115794891726883
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.018574935027468088
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "b960a7ce6126f90f424fd13087d0666bb72e153a3abdc143ea0d707315a9f2e4",
+            "points": 9169
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "29cd76c0136c5f7e21e2da8ef2cd87063093ac8661989e38d12e7c70a3204c0e",
+            "points": 9260
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "d536139f57c6634bbd394f934c96a08ca24fb98a161b2bb0f6e1791140feebc8",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "137848a16ceeac9a85d8c26069ef315d5e0fa314ef0d3a583423e04b72d85cea",
+          "extended": "3397696bbabd68f7b8408e872ab1b8c445d1a1b388748a8a43e68223d146f685"
+        }
+      },
+      "export_validation": {
+        "name": "ILZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "b04f291e906c20414d2382756c8cdd2ba785732c78e58c1fac942797e39f24f4",
+        "library_sha256": "a1a4e534de9e2e4dbb0ab25dfda8def904627b04cc5c2c816c6b48b56c8866df",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 145.38315421221446,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -225.76017435458968,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 145.38315421221446,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -225.76017435458968,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 140.50251523926158,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 145.090644770035,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -225.50302607151633,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 145.090644770035,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -225.50302607151633,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 123.45214968796566,
+            "n_atoms": 36,
+            "n_bonds": 35
+          }
+        ]
+      }
+    },
+    {
+      "name": "LEZ",
+      "parent": "LEU",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NLEU",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.999999,
+      "library_sha256": "99a3c4fe8e834e2d6464d53cab02dc1081f81e983a415a1faa95b04a4060a448",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.020335352421496974
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.022732659885692307
+        }
+      ],
+      "fit": {
+        "name": "LEZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "99a3c4fe8e834e2d6464d53cab02dc1081f81e983a415a1faa95b04a4060a448",
+        "charge": -0.999999,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.020335352421496974
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.022732659885692307
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "9253a45a8c91b6020618d164bdf697b4a032f76b0c49e167d802122099ee72b2",
+            "points": 9166
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "e75b44283a9e9dfe9d559812ca435338f380a47ac1ec4c96ce99603ec87eb24d",
+            "points": 9174
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "a22ef27c09c6d0ee57920158083a80796e319dfb9046b7bf6092d84603ab4a3b",
+        "fit_code_sha256": "59bc5e0420a88e49b4cce8a2f87327ca00f51bb7d106fd02e82c6b418fbaab12",
+        "qm_input_sha256": {
+          "alpha": "ab855fa1e20c88dac1c594b1ee2b5dfa04c8924d60472d7d2fb4cc0a90c4efea",
+          "extended": "6cf3bee8d4d9e62ee243f0bdc1244340df5a5a1b21b0ffde1ec53333c94210a6"
+        }
+      },
+      "export_validation": {
+        "name": "LEZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "9eab3e990aecab0abf325cfb80ff499251e90e325ed06992de47d001db82c966",
+        "library_sha256": "99a3c4fe8e834e2d6464d53cab02dc1081f81e983a415a1faa95b04a4060a448",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -17.0992405560844,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -384.08097450004595,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -17.0992405560844,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -384.08097450004595,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -17.25971091545431,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -15.22287103670969,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -384.93578511530393,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -15.22287103670969,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -384.93578511530393,
+            "n_atoms": 36,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -24.316984035676743,
+            "n_atoms": 36,
+            "n_bonds": 35
+          }
+        ]
+      }
+    },
+    {
+      "name": "MTZ",
+      "parent": "MET",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NMET",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.000002,
+      "library_sha256": "7c1e600aa44f377b52ded0c705876f3d385f56284fddc11eee2c6bd7ce45d311",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.029925827659438294
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.030547272171047267
+        }
+      ],
+      "fit": {
+        "name": "MTZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "7c1e600aa44f377b52ded0c705876f3d385f56284fddc11eee2c6bd7ce45d311",
+        "charge": -1.000002,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.029925827659438294
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.030547272171047267
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "3d1f2b5631cc9babc3803640c1177f6c59e40c294b26ad7cb804e2b0df437636",
+            "points": 9339
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "af0dce59c1de3b14ccd71dc3afb282741f106bebdd78d0409fa290d188103ce7",
+            "points": 9690
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "4c82f37cab81b28319ebae57473b66c1a8c6a758a038dbdc4fe8b049ea377411",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "868fc73b5a845ad303bc565723083abf9416bc4365cf4b9c760afdd0a94d643d",
+          "extended": "661f68d0f32baa424827bee92698689b689536f74196d822e57c5846b1492969"
+        }
+      },
+      "export_validation": {
+        "name": "MTZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "7ceb673aab404a0875e92e510fa2cdb369ef655e764ddcce784412c253b6a42c",
+        "library_sha256": "7c1e600aa44f377b52ded0c705876f3d385f56284fddc11eee2c6bd7ce45d311",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 113.77517391651918,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -251.559896392579,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 113.57627208914869,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -251.75879821994948,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 104.8482035841588,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 122.96489270040766,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -245.66501577299354,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 122.85015794182416,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -245.77975053157704,
+            "n_atoms": 34,
+            "n_bonds": 33
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 110.0381667927171,
+            "n_atoms": 34,
+            "n_bonds": 33
+          }
+        ]
+      }
+    },
+    {
+      "name": "PHZ",
+      "parent": "PHE",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NPHE",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.9999989999999999,
+      "library_sha256": "43613563d5f48e22beef3a10810c34f29b36baa0c3e1b81a0d4875d4ee5efc9d",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.02365452866481544
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.024830811013279462
+        }
+      ],
+      "fit": {
+        "name": "PHZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "43613563d5f48e22beef3a10810c34f29b36baa0c3e1b81a0d4875d4ee5efc9d",
+        "charge": -0.9999989999999999,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.02365452866481544
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.024830811013279462
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "74282a21092ce3fbd7852292c6fef19b937385e9e75162a95b2494fb360f6aea",
+            "points": 9941
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "f5a9771dd7006653429c43454ffe1b62e84339ebe838a7c1666bdfa9a1ddb110",
+            "points": 9817
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "0afb15e84375219d435d6d948f585036f5043a5f79d713b88e6bd765725d5690",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "b9803e544486b7e174d2b6d38a75b1ed0d3fcf164b8c8a3e76293de9cda349e2",
+          "extended": "e5bf52b863184742819c5ffb90287716092bf0d91273c61de2f6d7f219cf399d"
+        }
+      },
+      "export_validation": {
+        "name": "PHZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "59a5c894a3b2455fdab58644d557d8733adeb4d7f1fd73fab05aded1d99c4fc0",
+        "library_sha256": "43613563d5f48e22beef3a10810c34f29b36baa0c3e1b81a0d4875d4ee5efc9d",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -64.99706546623003,
+            "n_atoms": 37,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -437.63807006733674,
+            "n_atoms": 37,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -64.99706546623003,
+            "n_atoms": 37,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -437.63807006733674,
+            "n_atoms": 37,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -66.86919377691146,
+            "n_atoms": 37,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -35.98416341203854,
+            "n_atoms": 37,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -422.48632559529017,
+            "n_atoms": 37,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -35.98416341203854,
+            "n_atoms": 37,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -422.48632559529017,
+            "n_atoms": 37,
+            "n_bonds": 37
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -41.28647278987736,
+            "n_atoms": 37,
+            "n_bonds": 37
+          }
+        ]
+      }
+    },
+    {
+      "name": "PRZ",
+      "parent": "PRO",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NPRO",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.000002,
+      "library_sha256": "d4c2cde9d96d62a82addacfd865d662dcc98c1962840714c0f103f4b475fc4d0",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.02080285710527745
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.024260424746960697
+        }
+      ],
+      "fit": {
+        "name": "PRZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "d4c2cde9d96d62a82addacfd865d662dcc98c1962840714c0f103f4b475fc4d0",
+        "charge": -1.000002,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.02080285710527745
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.024260424746960697
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "bad7b0d1af63a0538757df9722e4d1e2e672648a883e1d7a859a936d0071ade1",
+            "points": 8205
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "63a6c73574d1439895a05719d3c00a1e55434e0687ec2ab98c57c1c3bc4b4ba1",
+            "points": 8290
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "7d388328117a2c02be40094414f919c164cdd3b406d71f87fda8089aac7f63e0",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "ac358765baa81f1f97a0a19803ec03ed2ce082994adc58cec659230ce438ab58",
+          "extended": "23af878293846fdca9041430a12333edc3165890e6c013cd6bc87e70db3359fe"
+        }
+      },
+      "export_validation": {
+        "name": "PRZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "9f2cdf6b05e3b5702c59cae78549a58879759001d0941f6e593457d4c357d2a5",
+        "library_sha256": "d4c2cde9d96d62a82addacfd865d662dcc98c1962840714c0f103f4b475fc4d0",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 166.02817619860338,
+            "n_atoms": 31,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -203.6100375466695,
+            "n_atoms": 31,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 166.02817619860338,
+            "n_atoms": 31,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -203.6100375466695,
+            "n_atoms": 31,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 167.58497920714262,
+            "n_atoms": 31,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 163.8071638194494,
+            "n_atoms": 31,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -205.03505567519412,
+            "n_atoms": 31,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 163.8071638194494,
+            "n_atoms": 31,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -205.03505567519412,
+            "n_atoms": 31,
+            "n_bonds": 31
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 165.47728032634768,
+            "n_atoms": 31,
+            "n_bonds": 31
+          }
+        ]
+      }
+    },
+    {
+      "name": "SEZ",
+      "parent": "SER",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NSER",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.999998,
+      "library_sha256": "93e106129e5344caeb4d1ab8f48b68fbdaae132095c78dd631dd5e0c787fb8e6",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.02409148281168965
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.027049357344183008
+        }
+      ],
+      "fit": {
+        "name": "SEZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "93e106129e5344caeb4d1ab8f48b68fbdaae132095c78dd631dd5e0c787fb8e6",
+        "charge": -0.999998,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.02409148281168965
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.027049357344183008
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "da09aa7201141ec645b3db88900602784d37014945ae1ba7bba249b9faaa1195",
+            "points": 7933
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "bea204cdd6d4e09aea8cb823373b23ba6bb7c54190afb131370a5c376245525b",
+            "points": 7919
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "4ca7bbc7872f4f074d970665a888b6cd50e156c97fe86d0f9443d41fe98958d6",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "c6fcdec840188a71c8e810aac5b47882582408d98202dbb00f6f23b7ca95966f",
+          "extended": "259ea12ed2463811a026733a74194b6867bdabeab506e2b53694c12f0f65e716"
+        }
+      },
+      "export_validation": {
+        "name": "SEZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "bfb4b6afd79855bb47c4fb82113207a7b970531667abbd09ab7dcf317e916d56",
+        "library_sha256": "93e106129e5344caeb4d1ab8f48b68fbdaae132095c78dd631dd5e0c787fb8e6",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 99.76602138504961,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -268.2574730152661,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 99.76602138504961,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -268.2574730152661,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 84.86861962722527,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 91.02671511772346,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -287.9360272591257,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 91.02671511772346,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -287.9360272591257,
+            "n_atoms": 28,
+            "n_bonds": 27
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 81.00974849945446,
+            "n_atoms": 28,
+            "n_bonds": 27
+          }
+        ]
+      }
+    },
+    {
+      "name": "THZ",
+      "parent": "THR",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NTHR",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.9999999999999999,
+      "library_sha256": "4e0a46100175cf55163e310996364425d70870ba2289b2b357345f9c75195ab8",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.022095670696350444
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.019561425955222613
+        }
+      ],
+      "fit": {
+        "name": "THZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "4e0a46100175cf55163e310996364425d70870ba2289b2b357345f9c75195ab8",
+        "charge": -0.9999999999999999,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.022095670696350444
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.019561425955222613
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "0dfa906f01c474bd3fbba3b7b6983cfdc11f9965b6a6b4c7635fb49e3524f6a2",
+            "points": 8302
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "4d20926fb0c3edac22df9cd3e9f67190e97091844b26e40c1b27b49627eda6ab",
+            "points": 8435
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "a9b27c84bfc1059e81e86982f5d5078680b889b63cc31aa10eee8f021341d2d1",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "c66a446441b26885609d3a07951f49b0408f1b8c4c444ae6273453ad2177b3a9",
+          "extended": "8e14db8a5d8e08d892e079dc107b4e3977af50dc4705e72075f2e881a75c7ac6"
+        }
+      },
+      "export_validation": {
+        "name": "THZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "be06ef3c663821145a6af1936a8dab0f509b8b4a79c32f2fc1f09617e78457f2",
+        "library_sha256": "4e0a46100175cf55163e310996364425d70870ba2289b2b357345f9c75195ab8",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -32.56916282747351,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -397.4370037528892,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -32.56916282747351,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -397.4370037528892,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -49.45230241632473,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -6.023534504720768,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -394.9327416882427,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -6.023534504720768,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -394.9327416882427,
+            "n_atoms": 31,
+            "n_bonds": 30
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -20.187186964950115,
+            "n_atoms": 31,
+            "n_bonds": 30
+          }
+        ]
+      }
+    },
+    {
+      "name": "TRZ",
+      "parent": "TRP",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NTRP",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.0000029999999998,
+      "library_sha256": "9b8fdcefe128c02ba249a72ba387148c38cec0e85a2467bb93f096c4fdf2a8dc",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.024706514337965592
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.02573236408552155
+        }
+      ],
+      "fit": {
+        "name": "TRZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "9b8fdcefe128c02ba249a72ba387148c38cec0e85a2467bb93f096c4fdf2a8dc",
+        "charge": -1.0000029999999998,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.024706514337965592
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.02573236408552155
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "26266860843a2195c3591180753145416327c86e74e3877a8c84319973ee3e41",
+            "points": 10822
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "89ccd86f59c44c34012695975de32debe6222b74d24362872185f8fdcb65cb9a",
+            "points": 10666
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "ded51616a80966ab1667c92c39096e72779bb72ac3780a782931690b280eb7b9",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "8dae82752d1142685844da2de405801d9f5c0cdaf61e93728eb5ee375d9651cc",
+          "extended": "8a1ea037de8bb4a2b2b4ad793fb4da79105c603c2b803230d2389434273918b9"
+        }
+      },
+      "export_validation": {
+        "name": "TRZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "75e4019af8f765aecbeaaab3d61ba000e2161a49261ab42e9ea13af49942f539",
+        "library_sha256": "9b8fdcefe128c02ba249a72ba387148c38cec0e85a2467bb93f096c4fdf2a8dc",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 81.69637611785625,
+            "n_atoms": 41,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -310.73115474841404,
+            "n_atoms": 41,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 81.69637611785625,
+            "n_atoms": 41,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -310.73115474841404,
+            "n_atoms": 41,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 76.54025760726849,
+            "n_atoms": 41,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 72.94551234792148,
+            "n_atoms": 41,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -323.66695147067145,
+            "n_atoms": 41,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 72.94551234792148,
+            "n_atoms": 41,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -323.66695147067145,
+            "n_atoms": 41,
+            "n_bonds": 42
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 60.00924540080504,
+            "n_atoms": 41,
+            "n_bonds": 42
+          }
+        ]
+      }
+    },
+    {
+      "name": "TYZ",
+      "parent": "TYR",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NTYR",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.9999999999999998,
+      "library_sha256": "0e84151dbc1f2b8d38005972940624f3c44087f0bb6fffc6cf3199003b34514a",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.02364674278809976
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.021191770947704008
+        }
+      ],
+      "fit": {
+        "name": "TYZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "0e84151dbc1f2b8d38005972940624f3c44087f0bb6fffc6cf3199003b34514a",
+        "charge": -0.9999999999999998,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.02364674278809976
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.021191770947704008
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "b71a5b159b1ceb1586a9fd20a0c49db2e2aa41cc27d43f5835a274238233eabf",
+            "points": 10172
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "7ea539c824d58ac6371efde1dd89a778e25a368f91ae6708c7b8c400ea0b23d1",
+            "points": 10161
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "e0352b15da9b123f1311615073c151366616d65dfea03fcf562120703fa06f5e",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "1b6222ddfe2bc6a174b2227ae8d9bf8278f1add62a1a5efbd2ce47949f1be20b",
+          "extended": "a04a46b7b7cd6fc7c88fd6004d760529f9ca448cc4799c63670697edbfd7bb9d"
+        }
+      },
+      "export_validation": {
+        "name": "TYZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "0c7aa026034b415f751ee632e5d2301e632fed9211729ff5f4a529d3f0a0bc82",
+        "library_sha256": "0e84151dbc1f2b8d38005972940624f3c44087f0bb6fffc6cf3199003b34514a",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -49.71196646390226,
+            "n_atoms": 38,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -443.8237569697143,
+            "n_atoms": 38,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -49.71196646390226,
+            "n_atoms": 38,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -443.8237569697143,
+            "n_atoms": 38,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -53.770853538461864,
+            "n_atoms": 38,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -70.74632676686866,
+            "n_atoms": 38,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -458.5972580007296,
+            "n_atoms": 38,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -70.74632676686866,
+            "n_atoms": 38,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -458.5972580007296,
+            "n_atoms": 38,
+            "n_bonds": 38
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -78.03849145144362,
+            "n_atoms": 38,
+            "n_bonds": 38
+          }
+        ]
+      }
+    },
+    {
+      "name": "VAZ",
+      "parent": "VAL",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NVAL",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -0.9999980000000002,
+      "library_sha256": "e1aa6719fa6671898a830c64ea424725aa0b80e70d4908891d4e59659f1e1fa4",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.0219621473311637
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.02248152521706154
+        }
+      ],
+      "fit": {
+        "name": "VAZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "e1aa6719fa6671898a830c64ea424725aa0b80e70d4908891d4e59659f1e1fa4",
+        "charge": -0.9999980000000002,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.0219621473311637
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.02248152521706154
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "1962fe9f9b2485cd53ef22450c8dac8bce50479ad1a399b06794121860077223",
+            "points": 8652
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "d0e5fc5c54bf805f06b794ca9848136189bc81b2a43c36b14e218e437d2ca8b7",
+            "points": 8727
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "8d7f19feed6ad96c85a945651aabf2ba9bb6a617b663a5479258484370438969",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "b8142432989aa39eb5288a08e337aff305fe18f42b356878f5f3470d9cc69195",
+          "extended": "00dcfa092d9dcbcaff5551894f7adae492df295df1b0fa0a65bcd5a5a291f343"
+        }
+      },
+      "export_validation": {
+        "name": "VAZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "b01a867c9f80d786f9b4076d2f03d21282eec81d6f7dd4d3f01c2e8a464bf196",
+        "library_sha256": "e1aa6719fa6671898a830c64ea424725aa0b80e70d4908891d4e59659f1e1fa4",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 60.73278431004671,
+            "n_atoms": 33,
+            "n_bonds": 32
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -308.2918004694416,
+            "n_atoms": 33,
+            "n_bonds": 32
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 60.73278431004671,
+            "n_atoms": 33,
+            "n_bonds": 32
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -308.2918004694416,
+            "n_atoms": 33,
+            "n_bonds": 32
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 52.525219799385226,
+            "n_atoms": 33,
+            "n_bonds": 32
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 70.32321059182422,
+            "n_atoms": 33,
+            "n_bonds": 32
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -296.90468392088394,
+            "n_atoms": 33,
+            "n_bonds": 32
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 70.32321059182422,
+            "n_atoms": 33,
+            "n_bonds": 32
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -296.90468392088394,
+            "n_atoms": 33,
+            "n_bonds": 32
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 60.488470271923816,
+            "n_atoms": 33,
+            "n_bonds": 32
+          }
+        ]
+      }
+    },
+    {
+      "name": "HDZ",
+      "parent": "HID",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NHID",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.000001,
+      "library_sha256": "5546aa0a5a85525bb94af610a92ac0124a60cb92e51d44d824abd40faf68332b",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.0245113783598812
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.02395396074125729
+        }
+      ],
+      "fit": {
+        "name": "HDZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "5546aa0a5a85525bb94af610a92ac0124a60cb92e51d44d824abd40faf68332b",
+        "charge": -1.000001,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.0245113783598812
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.02395396074125729
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "1707784651d9dd6b0af2c4b2939e01b1a06763f51e68432a66f8db5ba83026c1",
+            "points": 9354
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "466f2dce101c55c5c1e83737b089acefaa2358e7c22cbea72651083c8a7c1b32",
+            "points": 9319
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "779340532648f295ba5a48c65f55424c4150bd85d854157133bec690a1565e88",
+        "fit_code_sha256": "bbbe904307f301b8fe9fc74ffc00735ca837afc4339544d7d8e382caf427f6f3",
+        "qm_input_sha256": {
+          "alpha": "1707b92d335377de5c3473fcc07c99f1ff9f775119e586427ea89ff9725ce3da",
+          "extended": "242ef66aec7b678f94d4d1b2f04f6cf60a967da6ade0a9274f63d241bac53e27"
+        }
+      },
+      "export_validation": {
+        "name": "HDZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "00e0938b06d95f95f81ba18dec22ea629553c1420a0b51502e19417f4667f8f2",
+        "library_sha256": "5546aa0a5a85525bb94af610a92ac0124a60cb92e51d44d824abd40faf68332b",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 119.55070708242063,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -271.299159873267,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 119.55070708242063,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -271.299159873267,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 102.04612203431435,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 113.97787898004599,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -287.5561958736584,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 113.97787898004599,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -287.5561958736584,
+            "n_atoms": 34,
+            "n_bonds": 34
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 98.76115739645138,
+            "n_atoms": 34,
+            "n_bonds": 34
+          }
+        ]
+      }
+    },
+    {
+      "name": "HPZ",
+      "parent": "HIP",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": 0,
+      "source_unit": "NHIP",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": 1.1909960864753266e-16,
+      "library_sha256": "3f3107244ab16832d2c9ceb37a98f90a86e9df395da49dd82fc39298e12046d6",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.03668197662449336
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.0331364040655338
+        }
+      ],
+      "fit": {
+        "name": "HPZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "3f3107244ab16832d2c9ceb37a98f90a86e9df395da49dd82fc39298e12046d6",
+        "charge": 1.1909960864753266e-16,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.03668197662449336
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.0331364040655338
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "dcd68853fe1ff71628bd6a1bd48666e73532468d90d0388e8fd6801f617c963a",
+            "points": 9296
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "aa2330852af0bf088834b9606a36808273aa84dc3beff121d312fd7d4f9b9cf1",
+            "points": 9574
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "310064e1acb5cd1c4b03968ebdf709daf1716bf6aa26b0cf2047c432ae24d6b4",
+        "fit_code_sha256": "59bc5e0420a88e49b4cce8a2f87327ca00f51bb7d106fd02e82c6b418fbaab12",
+        "qm_input_sha256": {
+          "alpha": "b5982a9450534a6a9d4309bd1fb40fbb491a22ef9f8e2a07b70f48ff11768894",
+          "extended": "432b2cd093c8c5d89cd13f2d043fe0b1d9642fdeaeb0d957d60cceb0439fb48e"
+        }
+      },
+      "export_validation": {
+        "name": "HPZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "6bbb51c69fcfffb1b7336ddd52e239a4c333074d6ccb7b24e5b171a3278056aa",
+        "library_sha256": "3f3107244ab16832d2c9ceb37a98f90a86e9df395da49dd82fc39298e12046d6",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 181.66720234867955,
+            "n_atoms": 35,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -203.50759636151582,
+            "n_atoms": 35,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 181.66720234867955,
+            "n_atoms": 35,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -203.50759636151582,
+            "n_atoms": 35,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 172.33856098811532,
+            "n_atoms": 35,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 211.02856738810328,
+            "n_atoms": 35,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -212.39881458789625,
+            "n_atoms": 35,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 211.02856738810328,
+            "n_atoms": 35,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -212.39881458789625,
+            "n_atoms": 35,
+            "n_bonds": 35
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 198.74362974937688,
+            "n_atoms": 35,
+            "n_bonds": 35
+          }
+        ]
+      }
+    },
+    {
+      "name": "CXZ",
+      "parent": "CYX",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -1,
+      "source_unit": "NCYX",
+      "disulfide": true,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.000002,
+      "library_sha256": "00e67ce82e93ddac916f26a04103c9a832cc7c7e4ee269f6452008c19422e9a4",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.034116099743230405
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.04234316337918866
+        }
+      ],
+      "fit": {
+        "name": "CXZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "00e67ce82e93ddac916f26a04103c9a832cc7c7e4ee269f6452008c19422e9a4",
+        "charge": -1.000002,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.034116099743230405
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.04234316337918866
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "6075f1dc3b449de18504ccea2a4c2dee561acde0546cc38fc576411d1c8c58bc",
+            "points": 12506
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "6f32f0668e4ac4f7238273dcef9e3ec759e00479dc1bf040c0ead5a57589145f",
+            "points": 12598
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "67a61fe3d4a1e52eb78f4336dbbc7643f65fedee17e90c5b86585d601df17bb8",
+        "fit_code_sha256": "59bc5e0420a88e49b4cce8a2f87327ca00f51bb7d106fd02e82c6b418fbaab12",
+        "qm_input_sha256": {
+          "alpha": "4ea48308a5dd9d514992ead8e9657f73bc0cd6c7f8464dba50be11941f67fa14",
+          "extended": "a08c564b9a7b500910693e39bf3e9918c3e0ae07968cbb4b59f17d4d703222db"
+        }
+      },
+      "export_validation": {
+        "name": "CXZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "77ed7de2a013ccdeb0810046cb123131bb3ab4fb28f10130ed62bb78c168d1b1",
+        "library_sha256": "00e67ce82e93ddac916f26a04103c9a832cc7c7e4ee269f6452008c19422e9a4",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 18.33060479412717,
+            "n_atoms": 49,
+            "n_bonds": 48
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -376.6328866106608,
+            "n_atoms": 49,
+            "n_bonds": 48
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -11.551882336806578,
+            "n_atoms": 49,
+            "n_bonds": 48
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -406.51537374159454,
+            "n_atoms": 49,
+            "n_bonds": 48
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -8.526589829497716,
+            "n_atoms": 49,
+            "n_bonds": 48
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 48.415758763529396,
+            "n_atoms": 49,
+            "n_bonds": 48
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -351.22187544091946,
+            "n_atoms": 49,
+            "n_bonds": 48
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 18.77231529185387,
+            "n_atoms": 49,
+            "n_bonds": 48
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -380.865318912595,
+            "n_atoms": 49,
+            "n_bonds": 48
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 24.745848755799024,
+            "n_atoms": 49,
+            "n_bonds": 48
+          }
+        ]
+      }
+    },
+    {
+      "name": "CMZ",
+      "parent": "CYM",
+      "context": "n_terminal",
+      "modified_groups": [
+        "terminal"
+      ],
+      "formal_charge": -2,
+      "source_unit": "NCYM",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": -1.9999990000000003,
+      "library_sha256": "d252666eed270b9bf5c71fef9ae8e90faf1a325eef79b076fcb95b19cb4b18ad",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.017377235954591192
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.01915360221113603
+        }
+      ],
+      "fit": {
+        "name": "CMZ",
+        "status": "RESP_and_capped_topology_validated",
+        "library_sha256": "d252666eed270b9bf5c71fef9ae8e90faf1a325eef79b076fcb95b19cb4b18ad",
+        "charge": -1.9999990000000003,
+        "metrics": [
+          {
+            "conformation": "alpha",
+            "relative_RMS": 0.017377235954591192
+          },
+          {
+            "conformation": "extended",
+            "relative_RMS": 0.01915360221113603
+          }
+        ],
+        "QM": [
+          {
+            "conformation": "alpha",
+            "qm_log_sha256": "9d1934186d26df22d1d4c5a3b77bd78d1afa21c0048182cf220a64e0ebda1341",
+            "points": 8463
+          },
+          {
+            "conformation": "extended",
+            "qm_log_sha256": "3a33a6836d98a08ece934ba90ab84b800935f996de5a5db6f66d3ebd4f3dd181",
+            "points": 8516
+          }
+        ],
+        "forcefield": "ff14SB atom types and bonded analogy; torsions not refitted",
+        "geometry_validation": "QM bonds and inherited stereochemistry checked; no full-protein transferability claim",
+        "model_sha256": "1907e9d2c7bcddcca4addd99a2ffe0fb9a93a9f73671509860831a198292555c",
+        "fit_code_sha256": "59bc5e0420a88e49b4cce8a2f87327ca00f51bb7d106fd02e82c6b418fbaab12",
+        "qm_input_sha256": {
+          "alpha": "dbfd62fe21c2c3e03159452525da2731e322f89d2e836436666df6a525f74746",
+          "extended": "65e05456f59871707e2967758b3094308d55baf600460687d49e88c9c8f358aa"
+        }
+      },
+      "export_validation": {
+        "name": "CMZ",
+        "status": "RESP_capped_Amber_and_OpenMM_validated",
+        "fit_marker_sha256": "305d17d4055aa516d9de642226453b72e92f7e4e338f6934b30d0a5928758921",
+        "library_sha256": "d252666eed270b9bf5c71fef9ae8e90faf1a325eef79b076fcb95b19cb4b18ad",
+        "validation_code_sha256": "943dd9363b9a0d70ef5fcf7d62580af1074153b58c8ce86559dad6bcf6c48a43",
+        "backend_code_sha256": "7e978526508053a07fb8a0bbd438ad77c23cc4658d3d3c55ecbb6a1b25727faa",
+        "evidence": [
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 238.78888074422642,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -603.5327745199663,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 238.60676762821495,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -603.7148876359778,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "alpha",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 240.53716538936698,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 259.94322434994154,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff14SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -593.3034275905654,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 259.77028018600663,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff19SB",
+            "implicit_GBn2": true,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": -593.4763717545003,
+            "n_atoms": 27,
+            "n_bonds": 26
+          },
+          {
+            "conformer": "extended",
+            "force_field": "ff99SBildn",
+            "implicit_GBn2": false,
+            "charge_max_error_e": 0.0,
+            "potential_energy_kJ_mol": 261.72086100333206,
+            "n_atoms": 27,
+            "n_bonds": 26
+          }
+        ]
+      }
+    }
+  ]
+}

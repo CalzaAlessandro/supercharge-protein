@@ -1,0 +1,16 @@
+name: supercharge-protein
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  - numpy>=1.26
+  - scipy>=1.11
+  - openmm>=8.6,<8.7
+  - pdbfixer>=1.12,<2
+  - parmed>=4.3
+  - propka>=3.5
+  - pip
+  - pip:
+      - --no-deps
+      - git+https://github.com/CalzaAlessandro/supercharge-protein.git

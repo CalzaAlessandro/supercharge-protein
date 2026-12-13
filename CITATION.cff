@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+title: "supercharge-protein: Unified Progressive Protein Cationization and Anionization"
+message: "If you use this software or its bundled RESP/torsion parameter libraries, please cite it using the metadata below."
+type: software
+version: "1.0.0"
+date-released: "2026-12-13"
+license: Apache-2.0
+repository-code: "https://github.com/CalzaAlessandro/supercharge-protein"
+authors:
+  - family-names: Calza
+    given-names: Alessandro
+    affiliation: "NanoBio Interface Lab, Dipartimento di Chimica “Giacomo Ciamician,” Alma Mater Studiorum – Università di Bologna, 40129 Bologna, Italy; IRCCS Azienda Ospedaliero – Universitaria di Bologna, Preclinical & Translational Research in Oncology lab (PRO), 40138 Bologna, Italy"
+keywords:
+  - protein supercharging
+  - cationization
+  - anionization
+  - succinylation
+  - amidation
+  - molecular dynamics
+  - Amber
+  - OpenMM
+  - GROMACS

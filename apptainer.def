@@ -1,0 +1,42 @@
+Bootstrap: docker
+From: mambaorg/micromamba:2.0
+
+%labels
+    Author Alessandro Calza
+    Package supercharge-protein
+    Version 1.0.0
+    License Apache-2.0
+    Description Ready-to-use HPC Apptainer/Singularity bundle for progressive protein cationization and anionization (OpenMM, PDBFixer, PROPKA, ParmEd, APBS, AmberTools, RDKit).
+
+%files
+    pyproject.toml /opt/supercharge-protein/pyproject.toml
+    README.md /opt/supercharge-protein/README.md
+    LICENSE /opt/supercharge-protein/LICENSE
+    CITATION.cff /opt/supercharge-protein/CITATION.cff
+    src /opt/supercharge-protein/src
+    parameters /opt/supercharge-protein/parameters
+    config /opt/supercharge-protein/config
+
+%environment
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
+    export AMBERHOME=/opt/conda
+    unset PYTHONPATH
+
+%post
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    micromamba install -y -n base -c conda-forge --strict-channel-priority \
+        python=3.12 numpy>=1.26 scipy>=1.11 "openmm>=8.6,<8.7" \
+        "pdbfixer>=1.12,<2" parmed>=4.3 "propka>=3.5,<4" \
+        apbs ambertools rdkit pip
+    micromamba clean --all --yes
+    /opt/conda/bin/pip install --no-cache-dir --no-deps /opt/supercharge-protein
+    /opt/conda/bin/supercharge-protein doctor
+
+%runscript
+    exec /opt/conda/bin/supercharge-protein "$@"
+
+%test
+    /opt/conda/bin/supercharge-protein doctor
+    /opt/conda/bin/cationize-protein --help > /dev/null
+    /opt/conda/bin/anionize-protein --help > /dev/null

@@ -1,0 +1,30 @@
+Custom alkyl-amide CH2 carbon type (JC) for cationize-protein aminoethyl-amide arms
+MASS
+JC 12.01  0.878         same as CT; sp3 CH2 carbon alpha to amide N (unused in Amber/OpenMM)
+
+BOND
+JC-CT  310.0    1.526   same as CT-CT (Amber parm10/ff14SB)
+JC-N   337.0    1.449   same as CT-N  (Amber parm10/ff14SB)
+JC-H1  340.0    1.090   same as CT-H1 (Amber parm10/ff14SB)
+
+ANGLE
+CT-JC-N    80.0    109.70   same as CT-CT-N  (Amber parm10/ff14SB)
+CT-JC-H1   50.0    109.50   same as CT-CT-H1 (Amber parm10/ff14SB)
+N -JC-H1   50.0    109.50   same as N -CT-H1 (Amber parm10/ff14SB)
+H1-JC-H1   35.0    109.50   same as H1-CT-H1 (Amber parm10/ff14SB)
+JC-N -C    50.0    121.90   same as CT-N -C  (Amber parm10/ff14SB)
+JC-N -H    50.0    118.04   same as CT-N -H  (Amber parm10/ff14SB)
+JC-CT-N3   80.0    111.20   same as CT-CT-N3 (Amber parm10/ff14SB)
+JC-CT-HP   50.0    109.50   same as CT-CT-HP (Amber parm10/ff14SB)
+
+DIHE
+X -JC-CT-X   9    1.400     0.000    3.0   same as X-CT-CT-X (Amber parm10/ff14SB)
+X -JC-N -X   6    0.000     0.000    2.0   same as X-CT-N-X  (Amber parm10/ff14SB)
+C -N -JC-CT  1    0.256     0.000   -1.0   fitted to wB97XD/6-311++G(d,p) SMD water tau1 scan
+C -N -JC-CT  1    0.759     0.000   -2.0   fitted to wB97XD/6-311++G(d,p) SMD water tau1 scan
+C -N -JC-CT  1    0.353     0.000    3.0   fitted to wB97XD/6-311++G(d,p) SMD water tau1 scan
+
+IMPROPER
+
+NONB
+JC   1.9080  0.1094   same as CT (Amber parm10/ff14SB)
