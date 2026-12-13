@@ -2,7 +2,14 @@
 
 This folder provides the prepared 585-residue native human serum albumin
 structure (`1n5u_native_ready.pdb`, 17 `CYX` disulfides, 99 carboxyl groups,
-60 amine groups) and three portable TOML configuration files:
+60 amine groups) and three portable TOML configuration files.
+
+## Contents
+
+- [Running the HSA configs](#running-the-hsa-configs)
+- [Verified reference summaries (`ff14SB`, pH `7.4` PROPKA, `backbone` restraints)](#verified-reference-summaries-ff14sb-ph-74-propka-backbone-restraints)
+
+## Running the HSA configs
 
 ```sh
 # From examples/HSA/:

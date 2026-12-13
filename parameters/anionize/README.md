@@ -1,7 +1,14 @@
 # Anionization residue parameters
 
-Bundled, validated **28-state succinylated-amine RESP residue library** for
-`supercharge-protein`:
+Bundled 28-state succinylated-amine RESP residue library for
+`supercharge-protein`.
+
+## Contents
+
+- [Files in this library](#files-in-this-library)
+- [Validation reference](#validation-reference)
+
+## Files in this library
 
 - `<NAME>.lib` / `<NAME>.json`: Amber OFF residue templates and atom-mapping
   metadata for all 28 states (`LSU`, `LSN`, `LSC`, `LYZ`, `LSB`, and the 23
@@ -13,6 +20,8 @@ Bundled, validated **28-state succinylated-amine RESP residue library** for
 - `anionized_residues.xml`: OpenMM `ff14SB` residue and `ZC` torsion extension.
 - `manifest.json` and `validation_summary.csv`: SHA-256 hashes, integer charge
   checks, and ESP relative RMS statistics (median `0.024`, range `0.013–0.042`).
+
+## Validation reference
 
 See [`docs/PARAMETERS.md`](../../docs/PARAMETERS.md) for the full protocol and
 `84/84` multi-force-field verification.

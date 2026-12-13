@@ -1,15 +1,23 @@
 # Parameter Libraries, QM Torsions & Validation
 
-`supercharge-protein` bundles **63 validated Amber-coherent RESP residue
-templates** organized in three mutually compatible libraries under
+`supercharge-protein` bundles 63 validated Amber-coherent RESP residue
+templates organized in three mutually compatible libraries under
 [`parameters/`](../parameters/README.md):
 
-- **`parameters/cationize/` — 32 templates** + `cationize_torsions.frcmod` (`JC`)
-- **`parameters/anionize/` — 28 templates** + `anionize_torsions.frcmod` (`ZC`)
-- **`parameters/mixed/` — 3 templates** (`ASM`, `GLM`, `LYM`, using both `JC` and `ZC`)
+- `parameters/cationize/`: 32 templates + `cationize_torsions.frcmod` (`JC`)
+- `parameters/anionize/`: 28 templates + `anionize_torsions.frcmod` (`ZC`)
+- `parameters/mixed/`: 3 templates (`ASM`, `GLM`, `LYM`, using both `JC` and `ZC`)
 
 All 63 templates load cleanly together in Amber 25 `tleap`, OpenMM (`ff14SB`,
 `ff19SB` with CMAP, `ff99SBildn`), and split GROMACS exports.
+
+## Contents
+
+- [1. Template inventory (63 states)](#1-template-inventory-63-states)
+- [2. Capped-model QM/RESP parameterization protocol](#2-capped-model-qmresp-parameterization-protocol)
+- [3. Dedicated alkyl-amide carbon types (`JC` and `ZC`)](#3-dedicated-alkyl-amide-carbon-types-jc-and-zc)
+- [4. Multi-force-field, engine, and MD verification](#4-multi-force-field-engine-and-md-verification)
+- [5. Supplying custom parameter libraries](#5-supplying-custom-parameter-libraries)
 
 ---
 
@@ -58,31 +66,29 @@ or Lys residues:
 All fitted templates follow the Amber `ff14SB`-compatible two-conformer RESP
 protocol in Gaussian 16 and AmberTools:
 
-1. **Context-matched capping:**
-   - Internal residues: `ACE`–residue–`NME`
-   - N-terminal residues: residue–`NME`
-   - C-terminal residues: `ACE`–residue
-   - Disulfide-linked terminal cysteines (`CXT`, `CXZ`): bonded to an explicit
-     neutral `ACE–CYX–NME` partner whose canonical charges stay fixed.
-2. **Conformer geometry optimization & Merz–Kollman ESP:** Two backbone
+1. Context-matched capping: `ACE`–residue–`NME` for internal residues,
+   residue–`NME` for N-terminal residues, `ACE`–residue for C-terminal
+   residues, and an explicit neutral `ACE–CYX–NME` partner with fixed canonical
+   charges for disulfide-linked terminal cysteines (`CXT`, `CXZ`).
+2. Conformer geometry optimization and Merz–Kollman ESP: two backbone
    conformations (`alpha` and `extended`) are optimized at `HF/6-31G(d)` with
    backbone dihedrals and polar X–H bonds restrained to preserve backbone state
-   and protonation. For **neutral (`q = 0`) zwitterionic states** — cationize
-   `AST`, `GLT`, `ASZ`, `GLZ`, `CMT` and mixed `ASM`, `GLM`, `LYM` — geometry
-   optimization is run in **PCM water** (`SCRF=(PCM,Solvent=Water)`) with
+   and protonation. For neutral (`q = 0`) zwitterionic states (cationize `AST`,
+   `GLT`, `ASZ`, `GLZ`, `CMT`, and mixed `ASM`, `GLM`, `LYM`), geometry
+   optimization runs in PCM water (`SCRF=(PCM,Solvent=Water)`) with
    trans-frozen tails to prevent artificial gas-phase salt-bridge collapse,
    followed by Amber-standard gas-phase `HF/6-31G(d) Pop=MK IOp(6/33=2,6/42=6)`
    ESP evaluation on the PCM-optimized geometries.
-3. **Two-stage multi-conformer RESP:** Joint fit across both conformers with
-   canonical `ACE`/`NME` (and `CYX` partner) charges fixed, chemically equivalent
-   atoms constrained together, and exact integer total residue charge recovered
-   within `3 × 10⁻⁶ e`.
-4. **ESP fit quality:**
-   - **Cationization:** charged fitted states (`23` templates) median ESP RRMS
-     `0.028` (`0.015–0.063`); neutral PCM-refitted states (`AST`, `GLT`, `ASZ`,
-     `GLZ`, `CMT`) `0.055–0.100` (13–45% lower than unscreened gas-phase opt).
-   - **Anionization:** all `28` states median ESP RRMS `0.024` (`0.013–0.042`).
-   - **Mixed bivalent termini:** `ASM`, `GLM`, `LYM` ESP RRMS `0.026–0.035`.
+3. Two-stage multi-conformer RESP: joint fit across both conformers with
+   canonical `ACE`/`NME` (and `CYX` partner) charges fixed, chemically
+   equivalent atoms constrained together, and exact integer total residue charge
+   recovered within `3 × 10⁻⁶ e`.
+4. ESP fit quality: charged cationization templates (`23` fitted states) reach
+   a median ESP RRMS of `0.028` (`0.015–0.063`), and neutral PCM-refitted
+   states (`AST`, `GLT`, `ASZ`, `GLZ`, `CMT`) reach `0.055–0.100` (13–45% lower
+   than unscreened gas-phase optimization). All `28` anionization states reach
+   a median ESP RRMS of `0.024` (`0.013–0.042`), and mixed bivalent termini
+   (`ASM`, `GLM`, `LYM`) reach `0.026–0.035`.
 
 ---
 
@@ -116,11 +122,11 @@ across all `429` Amber 25 (`parm` + `lib`) types and all OpenMM XML force fields
 | Torsion | Unpatched `CT` (GBn2) | With custom type (`JC` / `ZC`, GBn2) | QM SMD water reference |
 |---|---:|---:|---:|
 | Cationize `C–N–JC–CT` (`tau1`) barrier | `9.60 kcal/mol` | `5.41 kcal/mol` | `5.26 kcal/mol` |
-| Cationize `C–N–JC–CT` (`tau1`) RMSE | `1.481 kcal/mol` | `0.215 kcal/mol` | — |
-| Cationize `N–C1–C2–N3` (`ASC` / `GLC`) RMSE | — | `0.97` / `0.78 kcal/mol` (transferred Amber terms) | — |
+| Cationize `C–N–JC–CT` (`tau1`) RMSE | `1.481 kcal/mol` | `0.215 kcal/mol` | n/a |
+| Cationize `N–C1–C2–N3` (`ASC` / `GLC`) RMSE | n/a | `0.97` / `0.78 kcal/mol` (transferred Amber terms) | n/a |
 | Anionize `CT–ZC–N–C` (`tA`) barrier | `11.79 kcal/mol` | `5.67 kcal/mol` | `5.63 kcal/mol` |
-| Anionize `CT–ZC–N–C` (`tA`) RMSE | `1.998 kcal/mol` | `0.094 kcal/mol` | — |
-| Anionize `tB`, `tC`, `tD` arm torsions RMSE | — | `0.97`, `1.37`, `0.58 kcal/mol` (transferred Amber terms) | — |
+| Anionize `CT–ZC–N–C` (`tA`) RMSE | `1.998 kcal/mol` | `0.094 kcal/mol` | n/a |
+| Anionize `tB`, `tC`, `tD` arm torsions RMSE | n/a | `0.97`, `1.37`, `0.58 kcal/mol` (transferred Amber terms) | n/a |
 
 ---
 
@@ -129,39 +135,42 @@ across all `429` Amber 25 (`parm` + `lib`) types and all OpenMM XML force fields
 ### Template × force-field matrix (`189/189`)
 
 Every bundled template (`32 + 28 + 3 = 63`) is verified in unit tests across all
-three supported force fields (`ff14SB`, `ff19SB` with `24 × 24` CMAP,
-`ff99SBildn` — **`189/189`** combinations) in both vacuum and GBn2 implicit
+three supported force fields (`ff14SB`, `ff19SB` with `24 × 24` CMAP, and
+`ff99SBildn`, totaling `189/189` combinations) in both vacuum and GBn2 implicit
 solvent with exact formal-charge preservation and finite energies/forces.
 
 ### Standalone Amber 25 `tleap` and external engine single-point checks
 
-- **Amber 25 `tleap`:** All 32 cationize, 28 anionize, and 3 mixed bivalent
-  terminal templates load with `Errors = 0` alongside `leaprc.protein.ff14SB` +
-  `cationize_torsions.frcmod` + `anionize_torsions.frcmod`, including chimeric
-  peptides combining `JC`, `ZC`, native `PRO`, and `ASM`/`GLM`/`LYM` in one
-  topology.
-- **External engine single-point parity (vacuum, matching coordinates):**
-  - Amber `sander` / `pmemd` vs OpenMM on `100%` HSA (`27,453` dihedral types)
-    and α-hemolysin (`85,064` dihedral types): relative agreement within
-    `4 × 10⁻⁵` of total energy; on crambin and lysozyme `≤ 0.79 kJ/mol`.
-  - GROMACS (9-decimal coordinates) vs OpenMM across `ff14SB`, `ff19SB` (with
-    CMAP), and `ff99SBildn`: `≤ 0.042 kJ/mol` (round-trip ParmEd/OpenMM split
-    ITP error `≤ 1.14 × 10⁻⁵ kJ/mol`).
-- **CUDA & CPU end-to-end benchmarks:** Verified on macOS arm64 (`OpenCL`/`CPU`),
-  Linux x86_64 (`CPU`), and NVIDIA L40S (`CUDA 12`) across proteins from 46
-  residues (`1CRN`) to 4,044 residues (`1DP0`), plus full 585-residue HSA
-  (`1N5U`) cationization and anionization series.
+All 32 cationize, 28 anionize, and 3 mixed bivalent terminal templates load
+with `Errors = 0` in Amber 25 `tleap` alongside `leaprc.protein.ff14SB`,
+`cationize_torsions.frcmod`, and `anionize_torsions.frcmod`, including chimeric
+peptides combining `JC`, `ZC`, native `PRO`, and `ASM`/`GLM`/`LYM` in one
+topology.
+
+In vacuum single-point comparisons on matching coordinates, Amber `sander` and
+`pmemd` agree with OpenMM within `4 × 10⁻⁵` of total energy on `100%` HSA
+(`27,453` dihedral types) and α-hemolysin (`85,064` dihedral types), and within
+`0.79 kJ/mol` on crambin and lysozyme. GROMACS (9-decimal coordinates) agrees
+with OpenMM within `0.042 kJ/mol` across `ff14SB`, `ff19SB` (with CMAP), and
+`ff99SBildn` (round-trip ParmEd/OpenMM split ITP difference
+`≤ 1.14 × 10⁻⁵ kJ/mol`).
+
+End-to-end benchmarks pass on macOS arm64 (`OpenCL`/`CPU`), Linux x86_64
+(`CPU`), and NVIDIA L40S (`CUDA 12`) across proteins from 46 residues (`1CRN`)
+to 4,044 residues (`1DP0`), including full 585-residue HSA (`1N5U`)
+cationization and anionization series.
 
 ### Explicit-solvent dipeptide MD validation
 
-- **Cationization (`ASC`, `GLC`):** Completed `3 × 40 ns` explicit-water
-  dipeptide MD across `ff14SB` and `ff19SB`. The `N–C1–C2–N3` trans population
-  (`3.4–5.0%`) closely matches the Boltzmann-weighted `ωB97X-D/6-311++G(d,p)`
-  SMD-water reference (`4.6%`).
-- **Anionization (`LSU` vs native `LYS` across `ff14SB` and `ff19SB`):**
-  *[Cluster explicit-water dipeptide MD campaign currently in progress; final
-  Ramachandran, side-chain χ, and `tA` rotamer summaries will be inserted here
-  upon completion.]*
+For cationization (`ASC`, `GLC`), `3 × 40 ns` explicit-water dipeptide MD
+across `ff14SB` and `ff19SB` yields an `N–C1–C2–N3` trans population of
+`3.4–5.0%`, matching the Boltzmann-weighted `ωB97X-D/6-311++G(d,p)` SMD-water
+reference (`4.6%`).
+
+For anionization (`LSU` vs native `LYS` across `ff14SB` and `ff19SB`), the
+explicit-water dipeptide MD campaign is currently running on the cluster;
+final Ramachandran, side-chain χ, and `tA` rotamer summaries will be inserted
+here once complete.
 
 ### Qualification limits
 
@@ -184,7 +193,8 @@ You can override any bundled library without editing the package using
 - `<NAME>.lib` and `<NAME>.json`: Amber OFF template files and atom-mapping
   metadata matching the SHA-256 hashes in `manifest.json`.
 - Optional `<mode>_torsions.frcmod`: custom atom types and bonded/torsion
-  extensions loaded automatically into OpenMM, Amber, and GROMACS exports.
+  extensions that `supercharge-protein` loads into OpenMM, Amber, and GROMACS
+  exports at runtime.
 
 For the full step-by-step directory contract, Gaussian 16 (`HF/6-31G(d)` / PCM
 zwitterion `--Link1--`), two-stage RESP, `ωB97X-D/6-311++G(d,p)` SMD torsion

@@ -51,20 +51,20 @@ Combines [`cationize-protein`](https://github.com/CalzaAlessandro/cationize-prot
 All three modes share the same preparation, minimization, protonation, and export
 pipeline:
 
-1. **Fetch & prepare:** `fetch` (RCSB PDB + UniProt), optional `model`
+1. Fetch and prepare: `fetch` (RCSB PDB + UniProt), optional `model`
    (MODELLER or ESMFold2), `check`, and `prepare` (PDBFixer heavy-atom repair,
    UniProt disulfide verification, PROPKA histidine states).
-2. **Rank & graft:** orientation-independent site ranking (or custom
+2. Rank and graft: orientation-independent site ranking (or custom
    `--site-order`) followed by deterministic 60° steric rotamer search.
-3. **Minimize:** OpenMM GBn2 (`--platform auto`, `-j auto`) or optional serial
+3. Minimize: OpenMM GBn2 (`--platform auto`, `-j auto`) or optional serial
    Amber `sander`/`pmemd`, with `--restraint-atoms backbone` (MD default) or
    `heavy` (crystal/docking preservation).
-4. **Audit & export:** PROPKA native protonation checks (holding introduced
-   `+1` ammoniums and `−1` succinyl carboxylates fixed) and round-trip verified
-   Amber (`parm7`/`rst7`, `protein.lib`, `parameters.frcmod`), OpenMM
-   (`system.xml`, `state.json`), and split GROMACS (`system.top`, `system.gro`,
-   `forcefield.itp`, `protein.itp`) exports across `ff14SB`, `ff19SB` (with
-   CMAP), and `ff99SBildn`.
+4. Check protonation and export: PROPKA native protonation checks (holding
+   introduced `+1` ammoniums and `−1` succinyl carboxylates fixed) and
+   round-trip verified Amber (`parm7`/`rst7`, `protein.lib`,
+   `parameters.frcmod`), OpenMM (`system.xml`, `state.json`), and split
+   GROMACS (`system.top`, `system.gro`, `forcefield.itp`, `protein.itp`)
+   exports across `ff14SB`, `ff19SB` (with CMAP), and `ff99SBildn`.
 
 Installing `supercharge-protein` provides the unified `supercharge-protein` CLI
 together with backward-compatible `cationize-protein` and `anionize-protein`
@@ -72,7 +72,7 @@ entrypoints.
 
 ## Install (pip, Conda, Docker, Apptainer HPC)
 
-### Option A — Python (`pip` / `uv`, Python 3.11–3.14, 3.12 recommended)
+### Option A: Python (`pip` / `uv`, Python 3.11–3.14, 3.12 recommended)
 
 Runs directly out of the box with OpenMM, screened Coulomb ranking, PDBFixer,
 PROPKA, ParmEd, and all 63 bundled templates:
@@ -87,7 +87,7 @@ pip install "supercharge-protein[cuda] @ git+https://github.com/CalzaAlessandro/
 supercharge-protein doctor
 ```
 
-### Option B — Conda / Mamba (no C++ compiler required)
+### Option B: Conda / Mamba (no C++ compiler required)
 
 ```sh
 # Core runtime (OpenMM, PDBFixer, PROPKA, ParmEd, all 63 templates)
@@ -101,7 +101,7 @@ conda activate supercharge-protein-full
 supercharge-protein doctor
 ```
 
-### Option C — Ready-to-use Containers (Docker & HPC Apptainer/Singularity)
+### Option C: Docker and Apptainer containers (CPU, CUDA 12, HPC)
 
 ```sh
 # Docker (CPU core, full + APBS/AmberTools, or CUDA 12 GPU):
@@ -150,17 +150,14 @@ python examples/quickstart/run_quickstart.py --mode both --output-dir work/quick
 
 ## Preparing your starting PDB
 
-`cationize`, `anionize`, and `mix` expect a **clean, protein-only PDB** (or a
+`cationize`, `anionize`, and `mix` expect a clean, protein-only PDB (or a
 protein-only `--topology` + `--coordinates` pair from Amber, GROMACS, or
-OpenMM):
-
-- **Allowed:** canonical amino acids (`≥ 2` residues per chain), optional
-  `SSBOND` and `TER` records, multimers, and PDB insertion codes. Hydrogens are
-  optional (rebuilt and minimized automatically at the `0%` baseline).
-- **Must be cleaned first:** waters, ions, ligands, glycans (`HETATM`),
-  alternate conformers (`altLoc`), multiple NMR `MODEL` blocks, non-standard
-  residues (e.g. `MSE`), missing backbone/loop segments, and severe heavy-atom
-  overlaps (`< 0.5 Å`).
+OpenMM). Canonical amino acids (`≥ 2` residues per chain), `SSBOND` and `TER`
+records, multimers, and PDB insertion codes are accepted; hydrogens are
+optional because baseline minimization (`0%`) adds and relaxes them. Strip
+waters, ions, ligands, glycans (`HETATM`), alternate conformers (`altLoc`),
+multiple NMR `MODEL` blocks, non-standard residues (e.g. `MSE`), missing
+backbone segments, and heavy-atom overlaps (`< 0.5 Å`) before running `prepare`.
 
 End-to-end setup starting from a raw crystal or NMR PDB:
 
@@ -215,7 +212,7 @@ interface (run `supercharge-protein <command> --help` for full examples, or see
 | `-f`, `--formats` | Force-field exports (`protein.pdb` + OpenMM always kept) | `amber` (default), `openmm`, `gromacs` |
 | `--force-field` | Protein force field | `ff14SB` (default), `ff19SB` (CMAP), `ff99SBildn` |
 | `--solver` | Electrostatics model (`cationize`/`mix`) | `coulomb` (default), `apbs`, `pbsa` |
-| `--protonation` / `--ph` | Native titratable group audit | `propka` (default), `fixed` / `7.4` (default) |
+| `--protonation` / `--ph` | Native titratable group check | `propka` (default), `fixed` / `7.4` (default) |
 | `--engine` | Energy minimization engine | `openmm` (default), `amber`, `sander`, `pmemd` |
 | `--restraint-atoms` / `--restraint-k` | Harmonic restraints during minimization (always minimized) | `backbone` (default, MD), `heavy` (docking), `none` (free) / `10.0` |
 | `--min-tolerance` / `--min-steps` | Convergence tolerance & iteration cap | `0.1 kcal/(mol Å)` / `20000` (defaults) |
@@ -234,7 +231,7 @@ interface (run `supercharge-protein <command> --help` for full examples, or see
 |---|---|
 | `fetch` | Download RCSB PDB and/or UniProt sequence & disulfide record |
 | `model` | Optional missing-loop modeling (`MODELLER` or `ESMFold2`) |
-| `check` | Read-only PDB geometry, chain, disulfide, and clash audit |
+| `check` | Read-only PDB geometry, chain, disulfide, and clash check |
 | `prepare` | PDBFixer heavy-atom repair, UniProt `CYX` check, PROPKA histidines |
 | `pack-library` | Package custom `.lib` + `.frcmod` into verified `manifest.json` |
 | `doctor` | Report Python runtime, GPUs, 63 templates, and external binaries |
@@ -277,11 +274,12 @@ supercharge-protein cationize -i prepared/protein.pdb -o out_exp --site-order my
 ```
 
 Accepted formats (all entries validated upfront; unmentioned sites fall back to
-the built-in ranking rule). When a terminal residue carries **two reactive groups
-of the same chemistry** — a C-terminal `ASP`/`GLU` in `cationize` (side-chain
-`−COO⁻` + C-terminal `−COO⁻`) or an N-terminal `LYS` in `anionize` (N-terminal
-`−NH₃⁺` + side-chain `−NH₃⁺`) — list each group explicitly with `side` and
-`terminal` (omitting the group on a bivalent terminus raises an ambiguity error):
+the built-in ranking rule). When a terminal residue carries two reactive groups
+of the same chemistry (a C-terminal `ASP`/`GLU` in `cationize` with both
+side-chain and C-terminal `−COO⁻`, or an N-terminal `LYS` in `anionize` with
+both N-terminal and side-chain `−NH₃⁺`), list each group explicitly with `side`
+and `terminal`. Omitting the group on a bivalent terminus raises an ambiguity
+error:
 
 - **Plain-text list** (`my_sites.txt`, `#` comments ignored; chain optional for
   single-chain inputs):
@@ -378,10 +376,9 @@ Ospedaliero–Universitaria di Bologna.
 
 ## Contributing
 
-Bug reports, new chemistry parameter libraries, documentation improvements, and
-pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for
-development setup, testing, and submission guidelines, and
-[CHANGELOG.md](CHANGELOG.md) for release history.
+Bug reports, custom parameter libraries, documentation fixes, and pull requests
+are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup and tests,
+and [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## License
 

@@ -1,14 +1,21 @@
 # Mixed bivalent terminal residue templates (`ASM`, `GLM`, `LYM`)
 
-Bundled, validated **3-state bivalent terminal RESP residue library** enabling
-full-coverage mixed cationization + anionization without skipping terminal
-Asp, Glu, or Lys residues:
+Bundled 3-state bivalent terminal RESP residue library enabling full-coverage
+mixed cationization and anionization without skipping terminal Asp, Glu, or Lys
+residues.
+
+## Contents
+
+- [Template overview](#template-overview)
+- [Parameterization summary](#parameterization-summary)
+
+## Template overview
 
 | Template | Parent & context | Side chain | Terminus | Net charge | ESP RRMS (`alpha` / `extended`) |
 |---|---|---|---|---:|---:|
-| **`ASM`** | N-terminal `ASP` | Amidated (`+1`, `JC`) | Succinylated (`−1`) | `0 e` | `0.0327` / `0.0304` |
-| **`GLM`** | N-terminal `GLU` | Amidated (`+1`, `JC`) | Succinylated (`−1`) | `0 e` | `0.0330` / `0.0304` |
-| **`LYM`** | C-terminal `LYS` | Succinylated (`−1`, `ZC`) | Amidated (`+1`, `JC`) | `0 e` | `0.0258` / `0.0347` |
+| `ASM` | N-terminal `ASP` | Amidated (`+1`, `JC`) | Succinylated (`−1`) | `0 e` | `0.0327` / `0.0304` |
+| `GLM` | N-terminal `GLU` | Amidated (`+1`, `JC`) | Succinylated (`−1`) | `0 e` | `0.0330` / `0.0304` |
+| `LYM` | C-terminal `LYS` | Succinylated (`−1`, `ZC`) | Amidated (`+1`, `JC`) | `0 e` | `0.0258` / `0.0347` |
 
 ## Parameterization summary
 

@@ -1,13 +1,22 @@
 # Custom Parameters & New Chemistries Guide
 
-`supercharge-protein` lets you use **any custom carboxyl- or amine-modifying
-chemistry** (e.g., hexamethylenediamine, DMAPA, spermine, quaternary ammonium
-linkers, PEG-amines, acetic/maleic/glutaric anhydride) via `--parameters`
-**without editing Python code**.
+`supercharge-protein` supports custom carboxyl- or amine-modifying chemistries
+(e.g., hexamethylenediamine, DMAPA, spermine, quaternary ammonium linkers,
+PEG-amines, or acetic/maleic/glutaric anhydride) via `--parameters` without
+editing Python code.
 
-This guide walks step-by-step through a non-bundled example — **neutral
-N-acetylated internal lysine (`LAC`, `q = 0 e`, net shift `−1 e`/site)** —
-from initial coordinates to a working `supercharge-protein` run.
+The worked example below builds a non-bundled modifier, neutral N-acetylated
+internal lysine (`LAC`, `q = 0 e`, net shift `−1 e`/site), from initial
+coordinates to a finished `supercharge-protein` run.
+
+## Contents
+
+- [1. Overview of the finished library](#1-overview-of-the-finished-library)
+- [2. Step 1: Build the capped conformers (`ACE–LAC–NME`)](#2-step-1-build-the-capped-conformers-acelacnme)
+- [3. Step 2: Derive partial charges (Gaussian 16, ORCA 6, or `ABCG2`/`AM1-BCC`)](#3-step-2-derive-partial-charges-gaussian-16-orca-6-or-abcg2am1-bcc)
+- [4. Step 3: Build `.frcmod`, `.lib`, and `manifest.json`](#4-step-3-build-frcmod-lib-and-manifestjson)
+- [5. Step 4: Run `supercharge-protein` with your new chemistry](#5-step-4-run-supercharge-protein-with-your-new-chemistry)
+- [6. Common errors and fixes](#6-common-errors-and-fixes)
 
 ---
 
@@ -28,12 +37,12 @@ such as N termini are skipped cleanly.
 
 ---
 
-## 2. Step 1 — Build the capped conformers (`ACE–LAC–NME`)
+## 2. Step 1: Build the capped conformers (`ACE–LAC–NME`)
 
-Build two starting conformations of your modified residue — **α-helical**
-(`φ = −60°, ψ = −45°`) and **extended** (`φ = −150°, ψ = +150°`) — in a
-molecular editor (Avogadro, PyMOL, ChimeraX, or RDKit) and save the capped
-structure as `ace_lac_nme.mol2`.
+Build two starting conformations of your modified residue, α-helical
+(`φ = −60°, ψ = −45°`) and extended (`φ = −150°, ψ = +150°`), in a molecular
+editor (Avogadro, PyMOL, ChimeraX, or RDKit) and save the capped structure as
+`ace_lac_nme.mol2`.
 
 Match the capping to the residue context:
 
@@ -56,39 +65,34 @@ Keep canonical Amber backbone names and types intact so peptide bonds,
 coordinate inheritance (`builder.py`), and `ff19SB` backbone CMAP terms are
 preserved:
 
-- **Shared peptide backbone (all internal residues):** `N` (`N`), `H` (`H`),
+- Shared peptide backbone (all internal residues): `N` (`N`), `H` (`H`),
   `CA` (`CX`), `HA` (`H1`), `C` (`C`), `O` (`O`).
-- **Anionization — `LYS` side chain (e.g. `LAC`):**
-  - Keep canonical: backbone above + `CB`, `CG`, `CD` (`CT` + `HC` hydrogens).
-  - Changed at reaction site: `NZ` changes from `N3` to amide `N` (with one
-    amide `HZ` of type `H`); `CE` uses `CT` or a custom carbon type (e.g. `XA`).
-  - **Your custom modifier atoms:** any unique 1–4 char names attached to `NZ`
-    (for `LAC`: `S1`, `S2`, `S3`, `HS31`, `HS32`, `HS33`).
-- **Anionization — N-terminal α-amine:**
-  - Keep canonical: `CA` (`CX`), `HA` (`H1`), `C` (`C`), `O` (`O`) + entire
-    native side chain (original names and Amber types).
-  - Changed at reaction site: `N` changes from `N3` to amide `N` (with one `H`
-    of type `H`; for `Pro`, ring `N` has no `H` and ring `CD` stays `CT`).
-  - **Your custom modifier atoms:** any unique 1–4 char names attached to `N`.
-- **Cationization — `ASP` / `GLU` side chain:**
-  - Keep canonical: backbone above + `CB` (`2C`/`CT`) and `CG` (`2C`/`CT` on
-    `GLU`).
-  - Changed at reaction site: remove `OD2`/`OE2`; reacted carbonyl `CG`/`CD`
-    and `OD1`/`OE1` change from carboxylate `CO`/`O2` to amide `C`/`O`.
-  - **Your custom modifier atoms:** any unique 1–4 char names attached to
-    `CG`/`CD` (starting with the amide nitrogen).
-- **Cationization — C-terminal α-carboxyl:**
-  - Keep canonical: `N` (`N`), `H` (`H`), `CA` (`CX`), `HA` (`H1`) + entire
-    native side chain (original names and Amber types).
-  - Changed at reaction site: remove `OXT`; C-terminal `C` and `O` change from
-    carboxylate `C`/`O2` to amide `C`/`O`.
-  - **Your custom modifier atoms:** any unique 1–4 char names attached to `C`.
+- Anionization on a `LYS` side chain (e.g. `LAC`): keep the backbone above plus
+  `CB`, `CG`, `CD` (`CT` with `HC` hydrogens). At the reaction site, `NZ`
+  changes from `N3` to amide `N` (with one amide `HZ` of type `H`), and `CE`
+  uses `CT` or a custom carbon type (e.g. `XA`). Attach your modifier atoms to
+  `NZ` using unique 1–4 char names (for `LAC`: `S1`, `S2`, `S3`, `HS31`,
+  `HS32`, `HS33`).
+- Anionization on an N-terminal α-amine: keep `CA` (`CX`), `HA` (`H1`), `C`
+  (`C`), `O` (`O`), and the entire native side chain (original names and Amber
+  types). `N` changes from `N3` to amide `N` (with one `H` of type `H`; for
+  `Pro`, ring `N` has no `H` and ring `CD` stays `CT`). Attach your modifier
+  atoms to `N`.
+- Cationization on an `ASP` or `GLU` side chain: keep the backbone above plus
+  `CB` (`2C`/`CT`) and `CG` (`2C`/`CT` on `GLU`). Remove `OD2`/`OE2`, change
+  the reacted carbonyl `CG`/`CD` and `OD1`/`OE1` from carboxylate `CO`/`O2` to
+  amide `C`/`O`, and attach your modifier atoms to `CG`/`CD` (starting with the
+  amide nitrogen).
+- Cationization on a C-terminal α-carboxyl: keep `N` (`N`), `H` (`H`), `CA`
+  (`CX`), `HA` (`H1`), and the entire native side chain. Remove `OXT`, change
+  C-terminal `C` and `O` from carboxylate `C`/`O2` to amide `C`/`O`, and attach
+  your modifier atoms to `C`.
 
 ---
 
-## 3. Step 2 — Derive partial charges (Gaussian 16, ORCA 6, or `ABCG2`/`AM1-BCC`)
+## 3. Step 2: Derive partial charges (Gaussian 16, ORCA 6, or `ABCG2`/`AM1-BCC`)
 
-Choose **one** of the three complete routes below. Every route starts from
+Choose one of the three complete routes below. Every route starts from
 `ace_lac_nme.mol2` and ends with `lac_fitted.mol2` (central residue only, exact
 integer total charge).
 
@@ -109,7 +113,7 @@ integer total charge).
 
 ---
 
-### Route A — Gaussian 16 + AmberTools RESP
+### Route A: Gaussian 16 with AmberTools RESP
 
 #### A1. Gaussian inputs (`lac_alpha.gjf` and `lac_extended.gjf`)
 
@@ -233,7 +237,7 @@ Verify the charge sum is `0.000000` (within `3 × 10⁻⁵ e`).
 
 ---
 
-### Route B — ORCA 6 + Multiwfn or `orca_vpot` (free for academics)
+### Route B: ORCA 6 with Multiwfn or `orca_vpot` (free for academics)
 
 #### B1. ORCA 6 geometry optimization (`lac_alpha.inp` and `lac_extended.inp`)
 
@@ -327,9 +331,9 @@ lac_extended.molden 0.5
 38 0.0976
 ```
 
-Open `lac_alpha.molden` in Multiwfn, enter **7** (Population analysis) →
-**18** (RESP), load `confs.txt` and `chgcons.txt`, run standard two-stage RESP,
-and write `lac_alpha.chg` (`element x y z charge`). Apply the charges to
+Open `lac_alpha.molden` in Multiwfn, select menu `7` (Population analysis) and
+then `18` (RESP), load `confs.txt` and `chgcons.txt`, run standard two-stage
+RESP, and write `lac_alpha.chg` (`element x y z charge`). Apply the charges to
 `ace_lac_nme.mol2` and strip caps:
 
 ```sh
@@ -348,7 +352,7 @@ central.save("lac_fitted.mol2", overwrite=True)
 '
 ```
 
-#### B2b. Alternative: ORCA `orca_vpot` → Amber `.esp` → `respgen`/`resp`
+#### B2b. Alternative: ORCA `orca_vpot` to Amber `.esp` and `respgen`/`resp`
 
 If you want to run Amber's native `respgen`/`resp` on ORCA wavefunctions
 (instead of Multiwfn), evaluate the electrostatic potential at a Merz–Kollman
@@ -376,14 +380,14 @@ for tag in ("alpha", "extended"):
 cat alpha.esp extended.esp > all.esp
 ```
 
-Then run steps 3–6 of **Route A2** (`antechamber` → `respgen` → `resp` →
-`lac_fitted.mol2`) identically.
+Then run steps 3–6 of Route A2 (`antechamber`, `respgen`, `resp`, and cap
+stripping into `lac_fitted.mol2`) identically.
 
 ---
 
-### Route C — Fast no-QM route: `ABCG2` or `AM1-BCC` (AmberTools `antechamber`)
+### Route C: Fast no-QM route with `ABCG2` or `AM1-BCC` (AmberTools `antechamber`)
 
-For rapid prototyping without QM software, use **`ABCG2`** (`-c abcg2` in
+For rapid prototyping without QM software, use `ABCG2` (`-c abcg2` in
 AmberTools 24/25; or `-c bcc` for legacy `AM1-BCC`):
 
 ```sh
@@ -391,17 +395,16 @@ antechamber -i ace_lac_nme.mol2 -fi mol2 -o ace_lac_nme_abcg2.mol2 -fo mol2 \
   -c abcg2 -nc 0 -at gaff2 -rn LAC -pf y
 ```
 
-**Why a small charge residual appears after stripping `ACE`/`NME`:** `ABCG2`
-and `AM1-BCC` balance the total charge of the *whole* capped molecule
-(`ACE + LAC + NME = 0`), not the caps separately. When you delete `ACE`/`NME`
-and restore the canonical `ff14SB` backbone charges (`N`, `H`, `CA`, `HA`, `C`,
+`ABCG2` and `AM1-BCC` balance the total charge of the whole capped molecule
+(`ACE + LAC + NME = 0`), not the caps separately. After deleting `ACE`/`NME`
+and restoring canonical `ff14SB` backbone charges (`N`, `H`, `CA`, `HA`, `C`,
 `O`), the central residue usually sums to a non-integer value such as
 `−0.024 e` instead of `0.000000 e`. Subtracting that small `~0.01–0.05 e`
 residual from one aliphatic carbon next to the new amide bond (`CE` on `LYS`,
 `CG` on `ASP`, `CD` on `GLU`) restores an exact integer residue charge with
 minimal electrostatic impact.
 
-#### Example C1 — Internal `LYS` modifier (`LAC`, target charge `0 e`)
+#### Example C1: Internal `LYS` modifier (`LAC`, target charge `0 e`)
 
 ```sh
 python3 -c '
@@ -428,7 +431,7 @@ central.save("lac_fitted.mol2", overwrite=True)
 '
 ```
 
-#### Example C2 — Internal `ASP` or `GLU` side-chain modifier (e.g. `AMD` / `GMD`)
+#### Example C2: Internal `ASP` or `GLU` side-chain modifier (e.g. `AMD` / `GMD`)
 
 Use the matching canonical `ff14SB` backbone dictionary for `ASP` or `GLU`, set
 `TARGET_CHARGE` to your modified residue's integer charge (e.g. `0.0` for a
@@ -453,17 +456,17 @@ BACKBONE_GLU = {
 
 ---
 
-## 4. Step 3 — Build `.frcmod`, `.lib`, and `manifest.json`
+## 4. Step 3: Build `.frcmod`, `.lib`, and `manifest.json`
 
 Create the output folder: `mkdir -p my_acetyl_params`.
 
 ### 3.1 Derive `.frcmod` parameters
 
-#### Method 1 — Automatic analogy with `parmchk2 -a Y` (GAFF2 or Amber types)
+#### Method 1: Analogy parameters with `parmchk2 -a Y` (GAFF2 or Amber types)
 
 If `lac_fitted.mol2` uses GAFF2 atom types (from Route C) or standard Amber
-types, run `parmchk2` with **`-a Y`** so it outputs every `MASS`, `BOND`,
-`ANGLE`, `DIHE`, `IMPROPER`, and `NONB` parameter required by OpenMM:
+types, run `parmchk2` with `-a Y` so it outputs every `MASS`, `BOND`, `ANGLE`,
+`DIHE`, `IMPROPER`, and `NONB` parameter required by OpenMM:
 
 ```sh
 # For GAFF2 atom types on the custom arm (Route C):
@@ -475,10 +478,10 @@ parmchk2 -i lac_fitted.mol2 -f mol2 -o my_acetyl_params/acetyl_torsions.frcmod -
 
 Review the generated `.frcmod`: remove rows that duplicate standard `ff14SB`
 backbone types (`N`, `H`, `CX`, `H1`, `C`, `O`), and check any line tagged
-`ATTN, need revision` (high penalty score — consider fitting that torsion with
-Method 2 below).
+`ATTN, need revision` (high penalty score; fit that torsion with Method 2
+below).
 
-#### Method 2 — Dedicated custom Amber atom type + QM torsion fit
+#### Method 2: Dedicated custom Amber atom type with QM torsion fit
 
 When using Amber protein types (`N`, `H`, `C`, `O`, `CT`, `H1`, `HC`) on a new
 linker, assigning `CT` to a `CH₂` carbon adjacent to an amide nitrogen triggers
@@ -649,7 +652,7 @@ What each field tells `supercharge-protein`:
   internal neutral acetyl-lysine `LAC` has `CHARGE = 0`, whereas N-terminal
   side-only acetyl-lysine still has its `+1` N-terminus so `CHARGE = +1`.
 
-#### Example 1 — Anionization (`LYS` side chains only, `LAC`)
+#### Example 1: Anionization (`LYS` side chains only, `LAC`)
 
 ```sh
 supercharge-protein pack-library \
@@ -670,7 +673,7 @@ What this command configures:
 - `--allow-partial`: skip any unparameterized amine sites in the protein (such
   as N termini or terminal `LYS`) instead of raising an error.
 
-#### Example 2 — Cationization (`ASP` and `GLU` side chains together, `AMD` + `GMD`)
+#### Example 2: Cationization (`ASP` and `GLU` side chains together, `AMD` + `GMD`)
 
 Repeat `--template` once for each `.lib` file in the directory:
 
@@ -686,15 +689,15 @@ supercharge-protein pack-library \
 What this command configures:
 - `--mode cationize`: targets carboxyl sites (`ASP`/`GLU` side chains and/or
   C termini) using electrostatic potential ranking (`coulomb`/`apbs`/`pbsa`).
-- First `--template`: maps internal `ASP` side chains → `AMD.lib` (`0 e`).
-- Second `--template`: maps internal `GLU` side chains → `GMD.lib` (`0 e`).
+- First `--template`: maps internal `ASP` side chains to `AMD.lib` (`0 e`).
+- Second `--template`: maps internal `GLU` side chains to `GMD.lib` (`0 e`).
 - `--allow-partial`: skips C-terminal carboxyls and terminal `ASP`/`GLU` if
   you have not parameterized those contexts yet.
 
-#### Example 3 — Custom modifiers introducing a fixed ion center (`--fixed-ion` for PROPKA)
+#### Example 3: Custom modifiers introducing a fixed ion center (`--fixed-ion` for PROPKA)
 
-If your custom reagent introduces a **primary ammonium (`−NH₃⁺`)** or a
-**carboxylate (`−COO⁻`)**, pass `--fixed-ion NAME:ATOM:KIND:CHARGE` so PROPKA
+If your custom reagent introduces a primary ammonium (`−NH₃⁺`) or a
+carboxylate (`−COO⁻`), pass `--fixed-ion NAME:ATOM:KIND:CHARGE` so PROPKA
 includes its electrostatic effect on neighboring native residues while keeping
 the introduced group locked at `+1` or `−1`:
 
@@ -716,7 +719,8 @@ supercharge-protein pack-library \
   --allow-partial
 ```
 
-This writes the `"fixed_ions"` entry inside `manifest.json` automatically:
+`pack-library` writes the corresponding `"fixed_ions"` entry inside
+`manifest.json`:
 
 ```json
 "fixed_ions": [
@@ -795,12 +799,12 @@ here is the complete file format:
 | `added_atoms` *(opt.)* | `list` | Explicit non-native heavy atom names (`["S1", "S2", "S3"]`) |
 
 If you edit any `<NAME>.lib` file manually afterward, update `"library_sha256"`
-using `shasum -a 256 my_acetyl_params/LAC.lib` (macOS) or `sha256sum` (Linux) —
-or simply re-run `supercharge-protein pack-library`.
+using `shasum -a 256 my_acetyl_params/LAC.lib` (macOS) or `sha256sum` (Linux),
+or re-run `supercharge-protein pack-library`.
 
 ---
 
-## 5. Step 4 — Run `supercharge-protein` with your new chemistry
+## 5. Step 4: Run `supercharge-protein` with your new chemistry
 
 ```sh
 supercharge-protein anionize \
@@ -812,7 +816,7 @@ supercharge-protein anionize \
   -f amber openmm gromacs
 ```
 
-Or via TOML (`run_acetyl.toml` → `supercharge-protein anionize -c run_acetyl.toml`):
+Or via TOML (`run_acetyl.toml`, invoked with `supercharge-protein anionize -c run_acetyl.toml`):
 
 ```toml
 [input]

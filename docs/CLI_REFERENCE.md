@@ -10,6 +10,16 @@ Installing the package also provides backward-compatible `cationize-protein` and
 `anionize-protein` console aliases (where `cationize-protein run ...` and
 `anionize-protein run ...` forward cleanly to the unified core).
 
+## Contents
+
+- [1. Helper subcommands](#1-helper-subcommands)
+- [Input PDB requirements and troubleshooting](#input-pdb-requirements-and-troubleshooting)
+- [2. Supercharging subcommands: `cationize`, `anionize`, and `mix`](#2-supercharging-subcommands-cationize-anionize-and-mix)
+- [3. Custom site order files (`--site-order`)](#3-custom-site-order-files---site-order)
+- [4. Output directory layout and verified resume](#4-output-directory-layout-and-verified-resume)
+- [5. Export formats](#5-export-formats)
+- [6. Re-assembling ligands, cofactors, and membranes](#6-re-assembling-ligands-cofactors-and-membranes)
+
 ---
 
 ## 1. Helper subcommands
@@ -19,7 +29,7 @@ Installing the package also provides backward-compatible `cationize-protein` and
 | `doctor [--json]` | Reports Python runtime, OpenMM GPUs, all 63 templates, and optional binaries. |
 | `fetch [--pdb ID] [--uniprot ACC] -o DIR` | Downloads RCSB PDB and/or UniProt JSON, FASTA, and disulfide table. |
 | `model --method {modeller,esmfold} --fasta FILE -o DIR` | Optional full-length modeling of missing loops/residues before `prepare`. |
-| `check PDB [--json PATH]` | Read-only geometry, chain, disulfide, and clash audit. |
+| `check PDB [--json PATH]` | Read-only geometry, chain, disulfide, and clash check. |
 | `prepare PDB -o DIR [--ph 7.4] [--uniprot-record JSON]` | PDBFixer heavy-atom repair, UniProt `CYX` check, and PROPKA histidines. |
 | `pack-library --dir DIR --mode MODE --template ...` | Packages custom `.lib` + `.frcmod` into verified `manifest.json` ([guide](CUSTOM_PARAMETERS.md)). |
 
@@ -53,10 +63,10 @@ non-standard residues silently.
 
 | `check` issue / symptom | Severity | What it means & how to fix it |
 |---|---|---|
-| `missing_heavy_atoms` (side chain) / `missing_terminal_oxygen` | Error / Warn | **Fixed automatically by `prepare`** (PDBFixer inserts only missing atoms at `0.0 Å` drift on existing heavy atoms) |
-| `histidine_tautomer_unspecified` (`HIS`) | Warning | **Fixed automatically by `prepare`** (PROPKA assigns `HID`/`HIE`/`HIP` at `--ph 7.4`) |
+| `missing_heavy_atoms` (side chain) / `missing_terminal_oxygen` | Error / Warn | Repaired by `prepare` (PDBFixer inserts only missing atoms at `0.0 Å` drift on existing heavy atoms) |
+| `histidine_tautomer_unspecified` (`HIS`) | Warning | Assigned by `prepare` (PROPKA sets `HID`/`HIE`/`HIP` at `--ph 7.4`) |
 | `missing_hydrogens` | Warning | Safe to keep; `cationize`/`anionize`/`mix` add and minimize hydrogens at baseline (`0%`) |
-| `unsupported_residue` (`HOH`, ions, ligands, glycans, `MSE`, `PTR`) | Error | Strip `HETATM` solvent/ions/ligands before `prepare` (re-attach after supercharging — Section 6); convert `MSE` → `MET` if appropriate |
+| `unsupported_residue` (`HOH`, ions, ligands, glycans, `MSE`, `PTR`) | Error | Strip `HETATM` solvent/ions/ligands before `prepare` (re-attach afterward, Section 6); convert `MSE` to `MET` if appropriate |
 | `alternate_locations` (`altLoc`) | Error | Keep a single conformer (`A` or blank) per residue and clear column 17 before `prepare` (see snippet in [QUICKSTART.md](QUICKSTART.md#2-running-on-your-own-protein)) |
 | `multiple_models` (NMR `MODEL`/`ENDMDL`) | Error | Extract a single coordinate model (e.g., `MODEL 1`) into a separate PDB |
 | `peptide_chain_gap` / missing backbone or loops | Error | Rebuild missing segments with `supercharge-protein model --method {modeller,esmfold}` (or AlphaFold/MODELLER) before `prepare`; insert `TER` at true chain breaks |
@@ -90,7 +100,7 @@ non-standard residues silently.
 | Flag | Scope | Description | Default |
 |---|---|---|---|
 | `--force-field FF` | all | `ff14SB`, `ff19SB` (backbone CMAP), or `ff99SBildn` | `ff14SB` |
-| `--protonation MODE` | all | Native titratable audit at each step: `propka` or `fixed` | `propka` |
+| `--protonation MODE` | all | Native titratable check at each step: `propka` or `fixed` | `propka` |
 | `--ph FLOAT` | all | Target PROPKA pH (`0.0–14.0`; introduced ions stay fixed) | `7.4` |
 | `--engine ENGINE` | all | Minimization engine: `openmm`, `amber`, `sander`, `pmemd` | `openmm` |
 | `--restraint-atoms SCOPE` | all | `backbone` (`N/CA/C/O` + `CYX`), `heavy` (docking), or `none` (free) | `backbone` |
@@ -138,12 +148,12 @@ non-standard residues silently.
 ## 3. Custom site order files (`--site-order`)
 
 Accepted in three formats (validated against the input topology before step 1).
-For **bivalent termini** — residues carrying two target groups of the same
-chemistry, namely a C-terminal `ASP`/`GLU` in `cationize` (side-chain +
-C-terminal `−COO⁻`) or an N-terminal `LYS` in `anionize` (N-terminal +
-side-chain `−NH₃⁺`) — you must specify `side` or `terminal` explicitly, and you
-can list both entries in whichever order they react (writing just `A:585` or
-leaving `group` empty on a bivalent terminus is rejected as ambiguous):
+For bivalent termini carrying two target groups of the same chemistry (a
+C-terminal `ASP`/`GLU` in `cationize` with side-chain and C-terminal `−COO⁻`,
+or an N-terminal `LYS` in `anionize` with N-terminal and side-chain `−NH₃⁺`),
+specify `side` or `terminal` explicitly, and list both entries in whichever
+order they react. Writing just `A:585` or leaving `group` empty on a bivalent
+terminus raises an ambiguity error:
 
 1. **Plain-text list** (blank lines and `#` comments ignored; chain optional for
    single-chain inputs):
@@ -232,7 +242,7 @@ Every requested checkpoint exports into `exports/`:
 Because `supercharge-protein` modifies protein-only coordinates, strip ligands,
 cofactors, waters, and ions before `prepare` (using `--restraint-atoms heavy` if
 you want binding-pocket side chains anchored to crystal coordinates), then
-combine the exported supercharged protein with your independently parameterized
+combine the exported modified protein with your independently parameterized
 ligand:
 
 - **GROMACS:** `#include "forcefield.itp"` and `#include "protein.itp"` from

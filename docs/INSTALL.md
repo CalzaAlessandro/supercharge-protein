@@ -2,10 +2,17 @@
 
 `supercharge-protein` supports Python 3.11–3.14 (3.12 recommended) on macOS and
 Linux. Every installation bundles the full Python runtime (OpenMM, PDBFixer,
-PROPKA, ParmEd, NumPy, SciPy), all **63 validated RESP residue templates** (`32`
+PROPKA, ParmEd, NumPy, SciPy), all 63 validated RESP residue templates (`32`
 cationization + `28` anionization + `3` mixed bivalent terminal states
 `ASM`/`GLM`/`LYM` with `JC` and `ZC` torsion libraries), and three CLI
 entrypoints: `supercharge-protein`, `cationize-protein`, and `anionize-protein`.
+
+## Contents
+
+- [1. Python (`pip` / `uv`)](#1-python-pip--uv)
+- [2. Conda / Mamba (zero compiler, ready to use)](#2-conda--mamba-zero-compiler-ready-to-use)
+- [3. Containers (Docker & Apptainer HPC `.sif`)](#3-containers-docker--apptainer-hpc-sif)
+- [4. Optional external software](#4-optional-external-software)
 
 ## 1. Python (`pip` / `uv`)
 
@@ -41,13 +48,13 @@ supercharge-protein doctor
 
 ### Environment notes
 
-- **macOS `python.org` installers:** if `supercharge-protein fetch` reports
+- On macOS `python.org` installers, if `supercharge-protein fetch` reports
   `CERTIFICATE_VERIFY_FAILED`, run `Install Certificates.command` once or set
   `SSL_CERT_FILE=/etc/ssl/cert.pem`.
-- **Shared HPC clusters:** if system modules export `PYTHONPATH` (for example
+- On shared HPC clusters where system modules export `PYTHONPATH` (for example
   Amber or system Python modules), run `unset PYTHONPATH` before invoking
   `supercharge-protein` so host packages do not shadow ParmEd or OpenMM.
-- **Python 3.15:** currently excluded due to upstream OpenMM / PDBFixer
+- Python 3.15 is currently excluded due to upstream OpenMM / PDBFixer
   compatibility.
 
 ## 2. Conda / Mamba (zero compiler, ready to use)
@@ -69,7 +76,8 @@ supercharge-protein doctor
 ## 3. Containers (Docker & Apptainer HPC `.sif`)
 
 See [CONTAINERS.md](CONTAINERS.md) for reproducible CPU, CUDA 12, and HPC
-Apptainer/Singularity `.sif` builds with `PYTHONPATH` automatically isolated.
+Apptainer/Singularity `.sif` builds that clear host `PYTHONPATH` inside the
+container environment.
 
 ## 4. Optional external software
 
@@ -79,12 +87,12 @@ detected on `PATH`.
 
 | Program | Used by | Where to get it |
 |---|---|---|
-| **APBS (`apbs`)** | `--solver apbs` | `environment-full.yml`, Docker `full`, `apptainer.def`, `install.py --with-apbs` |
-| **AmberTools** (`pbsa`, `sander`, `pmemd`, `tleap`) | `--solver pbsa`, `--engine amber` | `environment-full.yml`, Docker `full`, `apptainer.def` |
-| **GROMACS (`gmx`)** | Running exported `.top`/`.gro` | System/Conda (not required for export; needs CMAP for `ff19SB`) |
-| **MODELLER** | `model --method modeller` | Separate licensed Python (`SUPERCHARGE_MODELLER_PYTHON` or `--python`) |
-| **ESMFold2** | `model --method esmfold` | Separate PyTorch/Transformers Python (`SUPERCHARGE_ESMFOLD_PYTHON`) |
-| **RDKit** | Offline template refitting | `pip install '.[parameterization]'` (+ Gaussian 16 / ORCA 6 / AmberTools) |
+| APBS (`apbs`) | `--solver apbs` | `environment-full.yml`, Docker `full`, `apptainer.def`, `install.py --with-apbs` |
+| AmberTools (`pbsa`, `sander`, `pmemd`, `tleap`) | `--solver pbsa`, `--engine amber` | `environment-full.yml`, Docker `full`, `apptainer.def` |
+| GROMACS (`gmx`) | Running exported `.top`/`.gro` | System/Conda (not required for export; needs CMAP for `ff19SB`) |
+| MODELLER | `model --method modeller` | Separate licensed Python (`SUPERCHARGE_MODELLER_PYTHON` or `--python`) |
+| ESMFold2 | `model --method esmfold` | Separate PyTorch/Transformers Python (`SUPERCHARGE_ESMFOLD_PYTHON`) |
+| RDKit | Offline template refitting | `pip install '.[parameterization]'` (+ Gaussian 16 / ORCA 6 / AmberTools) |
 
 Notes:
 - Override binary paths via `--apbs`, `--pbsa`, or `--engine-executable`.

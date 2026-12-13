@@ -1,18 +1,23 @@
 # Containers (Docker & Apptainer / Singularity HPC)
 
 `supercharge-protein` ships reproducible container definitions for running
-**cationization**, **anionization**, and **mixed supercharging** with no
-compiler setup and no host `PYTHONPATH` or HPC module conflicts.
+cationization, anionization, and mixed supercharging with no compiler setup and
+no host `PYTHONPATH` or HPC module conflicts.
+
+## Contents
+
+- [1. Docker (workstations & cloud)](#1-docker-workstations--cloud)
+- [2. Apptainer / Singularity (HPC clusters, single `.sif` image)](#2-apptainer--singularity-hpc-clusters-single-sif-image)
 
 ## 1. Docker (workstations & cloud)
 
 The multi-target [`Dockerfile`](../Dockerfile) defines two targets:
 
-- `core`: OpenMM, PDBFixer, PROPKA, ParmEd, and all **63** bundled RESP
-  templates (`32` cationization + `28` anionization + `3` mixed bivalent
-  terminal states `ASM`/`GLM`/`LYM` with `JC` and `ZC` torsion parameters).
-- `full`: everything in `core`, plus **APBS**, **AmberTools** (`sander`,
-  `pbsa`, `tleap`), and **RDKit**.
+- `core`: OpenMM, PDBFixer, PROPKA, ParmEd, and all 63 bundled RESP templates
+  (`32` cationization + `28` anionization + `3` mixed bivalent terminal states
+  `ASM`/`GLM`/`LYM` with `JC` and `ZC` torsion parameters).
+- `full`: everything in `core`, plus APBS, AmberTools (`sander`, `pbsa`,
+  `tleap`), and RDKit.
 
 ```sh
 # Build the core CPU bundle
@@ -48,7 +53,7 @@ docker run --rm --gpus all -v "$PWD:/work" supercharge-protein:cuda \
   -f amber openmm gromacs
 ```
 
-## 2. Apptainer / Singularity (HPC clusters — single `.sif` image)
+## 2. Apptainer / Singularity (HPC clusters, single `.sif` image)
 
 [`apptainer.def`](../apptainer.def) builds a single portable `.sif` image
 containing `supercharge-protein`, `cationize-protein`, `anionize-protein`,

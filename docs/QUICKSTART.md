@@ -1,13 +1,19 @@
 # Quickstart
 
-This guide walks through a fast verification on bundled peptides, a full native
-protein workflow (`fetch` → `prepare` → `cationize` / `anionize` / `mix`), and
-portable TOML configuration files.
+Run a two-minute verification on the bundled peptides, prepare and modify a
+native protein structure, or configure reproducible runs with TOML files.
+
+## Contents
+
+- [1. Two-minute peptide smoke test](#1-two-minute-peptide-smoke-test)
+- [2. Running on your own protein](#2-running-on-your-own-protein)
+- [3. Mixed supercharging (`mix`)](#3-mixed-supercharging-mix)
+- [4. Portable TOML configs](#4-portable-toml-configs)
 
 ## 1. Two-minute peptide smoke test
 
-Run both progressive **cationization** (`Asp–Glu–Leu`, 3 carboxyls) and
-**anionization** (`Lys–Gly–Lys`, 3 amines) from the repository root:
+Run both progressive cationization (`Asp–Glu–Leu`, 3 carboxyls) and
+anionization (`Lys–Gly–Lys`, 3 amines) from the repository root:
 
 ```sh
 python examples/quickstart/run_quickstart.py --mode both --output-dir work/quickstart
@@ -46,10 +52,11 @@ Every exported checkpoint contains `protein.pdb` plus `exports/` with Amber
 
 ## 2. Running on your own protein
 
-`supercharge-protein` requires a **clean, protein-only PDB** (canonical amino
+`supercharge-protein` requires a clean, protein-only PDB (canonical amino
 acids, single `MODEL`, no `altLoc`, no waters/ligands/ions, no chain breaks or
-`< 0.5 Å` heavy-atom clashes). Use `fetch` → clean → `check` → `prepare` once
-per protein before running `cationize`, `anionize`, or `mix`:
+`< 0.5 Å` heavy-atom clashes). Run `fetch`, strip non-protein records, run
+`check`, and run `prepare` once per protein before running `cationize`,
+`anionize`, or `mix`:
 
 ```sh
 # 1. Fetch a deposited PDB (and linked UniProt record/disulfides when unique)
@@ -85,13 +92,13 @@ supercharge-protein anionize -i prepared/protein.pdb -o series_ani -f amber open
 ```
 
 > **If `check` reports errors:**
-> - **Missing side chains / `OXT` / unspecified `HIS` / missing hydrogens:**
+> - Missing side chains, missing `OXT`, unspecified `HIS`, or missing hydrogens:
 >   proceed directly to `prepare` (it repairs missing side-chain/terminal atoms
 >   and assigns `HID`/`HIE`/`HIP` without moving existing heavy atoms).
-> - **Missing loops or backbone (`peptide_chain_gap`):** rebuild first with
+> - Missing loops or backbone (`peptide_chain_gap`): rebuild first with
 >   `supercharge-protein model --method modeller` (or `esmfold`) using
 >   `downloaded/uniprot.fasta`, then re-run `check` and `prepare`.
-> - **Other issues (waters/ligands, `MSE`, `altLoc`, multi-`MODEL`, `< 0.5 Å` clashes):**
+> - Other issues (waters/ligands, `MSE`, `altLoc`, multi-`MODEL`, `< 0.5 Å` clashes):
 >   see the error-by-error troubleshooting table in
 >   [docs/CLI_REFERENCE.md](CLI_REFERENCE.md#input-pdb-requirements-and-troubleshooting)
 >   (and Section 6 for re-attaching ligands/cofactors after supercharging).
@@ -123,13 +130,14 @@ In `--order alternate`, the final checkpoint lives under
 `mixed_alt/alt_cat25_ani25/` alongside `MIX_SITE_ORDER.csv` and
 `MIX_COMPLETE.json`. In sequential orders (`cationize-first` or
 `anionize-first`), `stage1/` holds the intermediate state and `stage2/` holds
-the final state. Both chemistries also handle bivalent terminal residues
-automatically (`ASM`, `GLM`, `LYM`). See [METHODS_AND_CAVEATS.md](METHODS_AND_CAVEATS.md)
-for the physical caveats of mixed supercharging.
+the final state. Both chemistries also resolve bivalent terminal residues via
+the bundled `ASM`, `GLM`, and `LYM` templates. See
+[METHODS_AND_CAVEATS.md](METHODS_AND_CAVEATS.md) for the physical caveats of
+mixed supercharging.
 
 ## 4. Portable TOML configs
 
-Every run writes `OUTPUT/run.toml` automatically. You can also scaffold an
+Every run writes `OUTPUT/run.toml` on completion. You can also scaffold an
 annotated template for any mode, edit it, and override individual flags on the
 command line:
 
