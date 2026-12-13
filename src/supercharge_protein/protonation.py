@@ -61,7 +61,7 @@ def prepare_input(structure, *, mode=None):
     lines, mapping, expected, introduced_amines, introduced_carboxylates, nterms, heavy_keys, atom_mapping = [], [], [], [], [], [], {}, []
     known_by_mode = {
         m: {s['name']: s for s in templates(m)}
-        for m in ('cationize', 'anionize')
+        for m in ('cationize', 'anionize', 'mixed')
     }
     for r in info.residues:
         res_mode = r.source_mode or (resolved_mode if r.modified_groups else None)
@@ -121,6 +121,42 @@ def prepare_input(structure, *, mode=None):
                 introduced_carboxylates.append(dict(residue_ordinal=r.ordinal, atom=name, modified_group=group,
                                                     fixed_charge_e=-1, chain_id=r.chain_id, original_id=r.original_id))
 
+        elif res_mode == 'mixed' and r.modified_groups:
+            side_mode = spec.get('side_mode')
+            term_mode = spec.get('terminal_mode')
+            added_names = set()
+            for group, gmode in (('side', side_mode), ('terminal', term_mode)):
+                prefix = 'S' if group == 'side' else 'T'
+                if gmode == 'cationize':
+                    added_names |= {f'{prefix}{i}' for i in range(1, 5)}
+                    name = f'{prefix}4'
+                    matching = [i for i in r.atom_indices if atoms[i].name == name]
+                    if len(matching) != 1 or atoms[matching[0]].atomic_number != 7:
+                        raise ProtonationError(f'Added {group} ammonium nitrogen is missing/ambiguous at residue ordinal {r.ordinal}: {name}')
+                    i = matching[0]
+                    hydrogen_neighbors = [j for j in graph[i] if atoms[j].atomic_number == 1]
+                    heavy_neighbors = [j for j in graph[i] if atoms[j].atomic_number != 1]
+                    if len(hydrogen_neighbors) != 3 or len(heavy_neighbors) != 1 or atoms[heavy_neighbors[0]].atomic_number != 6:
+                        raise ProtonationError(f'Added amine {r.ordinal}:{name} must retain one carbon bond and three hydrogens (+1 ammonium invariant)')
+                    introduced[i] = ('cationize', group)
+                    introduced_amines.append(dict(residue_ordinal=r.ordinal, atom=name, modified_group=group,
+                                                  fixed_charge_e=1, chain_id=r.chain_id, original_id=r.original_id))
+                elif gmode == 'anionize':
+                    added_names |= {f'{prefix}{i}' for i in range(1, 8)}
+                    name = f'{prefix}5'
+                    matching = [i for i in r.atom_indices if atoms[i].name == name]
+                    if len(matching) != 1 or atoms[matching[0]].atomic_number != 6:
+                        raise ProtonationError(f'Added {group} carboxylate carbon is missing/ambiguous at residue ordinal {r.ordinal}: {name}')
+                    i = matching[0]
+                    hydrogen_neighbors = [j for j in graph[i] if atoms[j].atomic_number == 1]
+                    oxygens = [j for j in graph[i] if atoms[j].atomic_number == 8]
+                    carbons = [j for j in graph[i] if atoms[j].atomic_number == 6]
+                    if hydrogen_neighbors or len(oxygens) != 2 or len(carbons) != 1 or any(len(graph[o]) != 1 for o in oxygens):
+                        raise ProtonationError(f'Added carboxylate {r.ordinal}:{name} must have one carbon, two terminal oxygens and no hydrogen (-1 invariant)')
+                    introduced[i] = ('anionize', group)
+                    introduced_carboxylates.append(dict(residue_ordinal=r.ordinal, atom=name, modified_group=group,
+                                                        fixed_charge_e=-1, chain_id=r.chain_id, original_id=r.original_id))
+
         seen = set()
         for local_i, i in enumerate(r.atom_indices, 1):
             a = atoms[i]
@@ -144,7 +180,10 @@ def prepare_input(structure, *, mode=None):
                 kind_mode, _ = introduced[i]
                 target_rows = introduced_amines if kind_mode == 'cationize' else introduced_carboxylates
                 next(entry for entry in target_rows if entry['residue_ordinal'] == r.ordinal and entry['atom'] == original_name)['propka_atom'] = name
-            if res_mode == 'anionize':
+            if res_mode == 'mixed':
+                acylated_nitrogen = spec.get('terminal_mode') == 'anionize' and i == r.native_atom_indices['N']
+                native_atom = i in backbone and not acylated_nitrogen
+            elif res_mode == 'anionize':
                 acylated_nitrogen = 'terminal' in r.modified_groups and i == r.native_atom_indices['N']
                 native_atom = ((i in backbone and not acylated_nitrogen)
                                or (original_name not in added_names and 'side' not in r.modified_groups and not acylated_nitrogen))
@@ -157,7 +196,8 @@ def prepare_input(structure, *, mode=None):
             if native_atom and 'side' in r.modified_groups:
                 resname = 'ALA'
             if r.context == 'n_terminal' and i == r.native_atom_indices['N']:
-                if not (res_mode == 'anionize' and 'terminal' in r.modified_groups):
+                if not ((res_mode == 'anionize' and 'terminal' in r.modified_groups)
+                        or (res_mode == 'mixed' and spec.get('terminal_mode') == 'anionize')):
                     nterms.append(dict(residue_ordinal=r.ordinal, atom=name, source_atom=original_name, held=True))
             try:
                 xyz = [float(x) for x in info.coordinates[i]]
@@ -302,6 +342,9 @@ def calculate(structure, output_dir, *, pH=7.4, fixed=False, mode=None):
                         expected_native.add((r['residue_ordinal'], parent))
                     if r['context'] == 'c_terminal' and 'terminal' not in r['modified_groups']:
                         expected_native.add((r['residue_ordinal'], 'C-'))
+                elif rmode == 'mixed':
+                    # Both side chain (Asp/Glu/Lys) and modified terminus (N+ or C-) are already modified
+                    pass
                 elif rmode == 'anionize':
                     if parent in {'ASP', 'GLU', 'HIS', 'CYS', 'TYR', 'LYS', 'ARG'} and not (parent == 'LYS' and 'side' in r['modified_groups']):
                         expected_native.add((r['residue_ordinal'], parent))

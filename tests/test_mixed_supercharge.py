@@ -55,8 +55,12 @@ class MixedSuperchargeTests(unittest.TestCase):
         # PHE11-LYS12-ASP13-LEU14-GLY15-GLU16-GLU17-ASN18:
         # 4 carboxyls (ASP13, GLU16, GLU17, ASN18 C-term) + 2 amines (PHE11 N-term, LYS12 side)
         cls.peptide = _extract_hsa_fragment(11, 18, cls.tmp / 'hsa_11_18.pdb')
-        # ASP1..ASP13: N-term ASP1 + C-term ASP13 -> tests ASZ 3-letter collision guard
+        # ASP1..ASP13: N-term ASP1 + C-term ASP13 -> tests ASZ collision guard
         cls.asp_asp_peptide = _extract_hsa_fragment(1, 13, cls.tmp / 'hsa_1_13.pdb')
+        # ASP1-ALA2-HIE3-LYS4: N-term bivalent ASP1 (-> ASM) + C-term bivalent LYS4 (-> LYM)!
+        cls.asp_lys_peptide = _extract_hsa_fragment(1, 4, cls.tmp / 'hsa_1_4.pdb')
+        # GLU16-GLU17-ASN18-PHE19-LYS20: N-term bivalent GLU16 (-> GLM) + C-term bivalent LYS20 (-> LYM)!
+        cls.glu_lys_peptide = _extract_hsa_fragment(16, 20, cls.tmp / 'hsa_16_20.pdb')
 
     @classmethod
     def tearDownClass(cls):
@@ -253,34 +257,71 @@ class MixedSuperchargeTests(unittest.TestCase):
                 site_order_path=cat_order,
             ))
 
-    def test_mix_excludes_bivalent_termini_and_prevents_collision(self):
-        # hsa_1_13 starts with bivalent N-terminal ASP1 and ends with C-terminal ASP13.
-        # In mix mode, ASP1 is excluded automatically so both site pools are disjoint and collision-free.
-        out = self.tmp / 'mix_bivalent_excluded'
+    def test_mix_bivalent_transitions_asm_and_lym_both_directions(self):
+        # ASP1-ALA2-HIE3-LYS4 has N-terminal bivalent ASP1 (side + N-term -> ASM)
+        # AND C-terminal bivalent LYS4 (C-term + side -> LYM).
+        # Test 100% + 100% in BOTH cationize-first (ASX->ASM, LYT->LYM) and anionize-first (ASZ->ASM, LSC->LYM)!
+        for order in ('cationize-first', 'anionize-first', 'alternate'):
+            out = self.tmp / f'mix_bivalent_asm_lym_{order}'
+            result = run_mix(MixConfig(
+                output_dir=out,
+                cationize_percent='100',
+                anionize_percent='100',
+                cationize_parameters_dir=default_parameters('cationize'),
+                anionize_parameters_dir=default_parameters('anionize'),
+                order=order,
+                pdb_path=self.asp_lys_peptide,
+                force_field='ff19SB' if order == 'alternate' else 'ff14SB',
+                formats=('amber', 'openmm', 'gromacs'),
+                protonation='propka',
+                platform='CPU',
+                threads=1,
+            ))
+            self.assertEqual(result['excluded_bivalent_residues'], [])
+            self.assertEqual(result['cationized_groups'], 2)
+            self.assertEqual(result['anionized_groups'], 2)
+            self.assertTrue((out / 'residue_templates' / 'mixed' / 'ASM.lib').is_file())
+            final_dir = out / result['stages'][-1]
+            parm = parmed.load_file(
+                str(final_dir / 'exports' / 'system.parm7'),
+                xyz=str(final_dir / 'exports' / 'system.rst7'),
+            )
+            self.assertEqual(parm.residues[0].name, 'ASM')
+            self.assertEqual(parm.residues[-1].name, 'LYM')
+            atom_types_csv = (final_dir / 'exports' / 'ATOM_TYPES.csv').read_text(encoding='utf-8')
+            self.assertIn('protein-JC', atom_types_csv)
+            self.assertIn('protein-ZC', atom_types_csv)
+            # PROPKA recognizes BOTH introduced amines (+1) and BOTH introduced carboxylates (-1) on ASM+LYM
+            audit = protonation.audit(parm, self.tmp / f'propka_biv_{order}', pH=7.4, mode='cationize')
+            self.assertEqual(len(audit['mapping']['introduced_amines']), 2)
+            self.assertEqual(len(audit['mapping']['introduced_carboxylates']), 2)
+            self.assertTrue(audit['mapping'].get('has_mixed_modifications'))
+
+    def test_mix_bivalent_transition_glm_and_lym(self):
+        # GLU16-GLU17-ASN18-PHE19-LYS20: N-term bivalent GLU16 -> GLM, C-term bivalent LYS20 -> LYM
+        out = self.tmp / 'mix_bivalent_glm_lym'
         result = run_mix(MixConfig(
             output_dir=out,
-            cationize_percent='50',
-            anionize_percent='50',
+            cationize_percent='100',
+            anionize_percent='100',
             cationize_parameters_dir=default_parameters('cationize'),
             anionize_parameters_dir=default_parameters('anionize'),
             order='alternate',
-            pdb_path=self.asp_asp_peptide,
-            protonation='fixed',
+            pdb_path=self.glu_lys_peptide,
+            force_field='ff14SB',
+            formats=('amber', 'openmm'),
+            protonation='propka',
             platform='CPU',
             threads=1,
         ))
-        excluded = result['excluded_bivalent_residues']
-        self.assertEqual(len(excluded), 1)
-        self.assertEqual(excluded[0]['residue'], '1')
-        self.assertEqual(excluded[0]['residue_name'], 'ASP')
-        self.assertEqual(excluded[0]['context'], 'n_terminal')
+        self.assertEqual(result['excluded_bivalent_residues'], [])
         final_dir = out / result['stages'][-1]
         parm = parmed.load_file(
             str(final_dir / 'exports' / 'system.parm7'),
             xyz=str(final_dir / 'exports' / 'system.rst7'),
         )
-        # Bivalent ASP1 remains unmodified ASP
-        self.assertEqual(parm.residues[0].name, 'ASP')
+        self.assertEqual(parm.residues[0].name, 'GLM')
+        self.assertEqual(parm.residues[-1].name, 'LYM')
 
     def test_mix_alternate_ff14sb_propka_exports_and_resume(self):
         out = self.tmp / 'mix_alternate_ff14sb'

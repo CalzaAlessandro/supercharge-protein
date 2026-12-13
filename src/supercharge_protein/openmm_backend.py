@@ -19,13 +19,15 @@ LEGACY_ATOMS = {
 }
 
 
-def template_xml(folder, names=None, *, mode=None, extra_folder=None, template_sources=None):
+def template_xml(folder, names=None, *, mode=None, extra_folder=None, mixed_folder=None, template_sources=None):
     from .forcefields import _parsed_native_xml, append_frcmod_xml, data_directory, load_frcmod_bundle, profile
     resolved_mode = infer_mode_from_library(folder) if mode is None else mode
     other_mode = 'anionize' if resolved_mode == 'cationize' else 'cationize'
     folders = {resolved_mode: Path(folder)}
     if extra_folder is not None:
         folders[other_mode] = Path(extra_folder)
+    if mixed_folder is not None:
+        folders['mixed'] = Path(mixed_folder)
     root = ET.Element('ForceField')
     bundle = {'MASS': [], 'BOND': [], 'ANGLE': [], 'DIHE': [], 'NONB': []}
     seen_folders = set()

@@ -1,7 +1,6 @@
 """Human-readable TOML settings for ``supercharge-protein`` runs.
 
-Supports both ``cationize`` and ``anionize`` modes in one unified schema, and
-reads legacy ``cationize-protein`` or ``anionize-protein`` TOML files cleanly.
+Supports ``cationize``, ``anionize``, and ``mix`` workflows in one unified schema.
 """
 from __future__ import annotations
 
@@ -15,50 +14,72 @@ import tomllib
 
 from .modes import normalize_mode
 
+_ALL_MODES = ('cationize', 'anionize', 'mix')
+_SINGLE_MODES = ('cationize', 'anionize')
+
 # (section, key, argparse destination, kind, comment, modes)
 _ALL_FIELDS = (
-    ('input', 'pdb', 'pdb', 'path', 'Prepared native PDB; or use topology + coordinates', ('cationize', 'anionize')),
-    ('input', 'topology', 'topology', 'path', 'Protein-only parm7/prmtop, top, psf or OpenMM xml', ('cationize', 'anionize')),
-    ('input', 'coordinates', 'coordinates', 'path', 'Coordinates matching the topology', ('cationize', 'anionize')),
-    ('input', 'parameters', 'parameters', 'path', 'Residue libraries; omit for the bundled ones', ('cationize', 'anionize')),
-    ('output', 'directory', 'output', 'path', 'New folder, or the same run to resume', ('cationize', 'anionize')),
-    ('output', 'percentages', 'percentages', 'numbers', 'Saved levels; 0% is always saved', ('cationize', 'anionize')),
-    ('output', 'formats', 'formats', 'strings', 'amber, openmm, gromacs', ('cationize', 'anionize')),
-    ('output', 'export_every_step', 'export_every_step', 'bool', 'Also export and validate intermediate steps', ('cationize', 'anionize')),
-    ('output', 'keep_maps', 'keep_maps', 'bool', 'Keep APBS/PBSA potential maps (cationize only)', ('cationize',)),
-    ('chemistry', 'mode', 'mode', 'str', 'cationize or anionize', ('cationize', 'anionize')),
-    ('chemistry', 'force_field', 'force_field', 'str', 'ff14SB, ff19SB, ff99SBildn', ('cationize', 'anionize')),
-    ('chemistry', 'protonation', 'protonation', 'str', 'propka or fixed', ('cationize', 'anionize')),
-    ('chemistry', 'ph', 'ph', 'float', 'PROPKA pH', ('cationize', 'anionize')),
-    ('electrostatics', 'solver', 'solver', 'str', 'coulomb (built-in), apbs, pbsa', ('cationize',)),
-    ('electrostatics', 'temperature_K', 'temperature', 'float', 'Kelvin', ('cationize',)),
-    ('electrostatics', 'solvent_dielectric', 'solvent_dielectric', 'float', '', ('cationize',)),
-    ('electrostatics', 'salt_M', 'salt', 'float', 'Monovalent salt, mol/L', ('cationize',)),
-    ('electrostatics', 'probe_radius_A', 'probe_radius', 'float', 'Probe LJ half-Rmin, Å', ('cationize',)),
-    ('electrostatics', 'sampling_spacing_A', 'sampling_spacing', 'float', 'Candidate lattice spacing, Å', ('cationize',)),
-    ('electrostatics', 'sphere_radius_A', 'sphere_radius', 'float', 'Sampling sphere around carboxyl O, Å', ('cationize',)),
-    ('electrostatics.pb', 'solute_dielectric', 'solute_dielectric', 'float', 'apbs/pbsa only', ('cationize',)),
-    ('electrostatics.pb', 'ion_radius_A', 'pb_ion_radius', 'float', 'apbs/pbsa only', ('cationize',)),
-    ('electrostatics.pb', 'spacing_A', 'pb_spacing', 'float', 'apbs/pbsa only', ('cationize',)),
-    ('electrostatics.pb', 'nonlinear', 'pbsa_nonlinear', 'bool', 'pbsa only', ('cationize',)),
-    ('electrostatics.pb', 'apbs', 'apbs', 'executable', 'Path or name of apbs', ('cationize',)),
-    ('electrostatics.pb', 'pbsa', 'pbsa', 'executable', 'Path or name of pbsa', ('cationize',)),
-    ('accessibility', 'probe_radius_A', 'probe_radius', 'float', 'Probe radius of the accessible volume, Å', ('anionize',)),
+    ('input', 'pdb', 'pdb', 'path', 'Prepared native PDB; or use topology + coordinates', _ALL_MODES),
+    ('input', 'topology', 'topology', 'path', 'Protein-only parm7/prmtop, top, psf or OpenMM xml', _ALL_MODES),
+    ('input', 'coordinates', 'coordinates', 'path', 'Coordinates matching the topology', _ALL_MODES),
+    ('input', 'parameters', 'parameters', 'path', 'Custom residue library directory; omit for bundled library', _SINGLE_MODES),
+    ('input', 'cationize_parameters', 'cationize_parameters', 'path', 'Custom cationize library directory; omit for bundled', ('mix',)),
+    ('input', 'anionize_parameters', 'anionize_parameters', 'path', 'Custom anionize library directory; omit for bundled', ('mix',)),
+    ('input', 'mixed_parameters', 'mixed_parameters', 'path', 'Custom mixed bivalent library directory; omit for bundled', ('mix',)),
+    ('output', 'directory', 'output', 'path', 'New folder, or the same run to resume', _ALL_MODES),
+    ('output', 'percentages', 'percentages', 'numbers', 'Saved levels; 0% is always saved', _SINGLE_MODES),
+    ('output', 'formats', 'formats', 'strings', 'amber (default), openmm, gromacs', _ALL_MODES),
+    ('output', 'export_every_step', 'export_every_step', 'bool', 'Also export and validate intermediate steps', _ALL_MODES),
+    ('output', 'keep_maps', 'keep_maps', 'bool', 'Keep APBS/PBSA potential maps', ('cationize', 'mix')),
+    ('mix', 'cationize', 'cationize', 'percent', 'Target percentage of carboxyl groups to cationize (0..100)', ('mix',)),
+    ('mix', 'anionize', 'anionize', 'percent', 'Target percentage of amine groups to anionize (0..100)', ('mix',)),
+    ('mix', 'order', 'order', 'str', 'alternate (default), cationize-first, or anionize-first', ('mix',)),
+    ('mix', 'start_with', 'start_with', 'str', 'First chemistry for alternate: cationize (default) or anionize', ('mix',)),
+    ('chemistry', 'force_field', 'force_field', 'str', 'ff14SB (default), ff19SB, ff99SBildn', _ALL_MODES),
+    ('chemistry', 'protonation', 'protonation', 'str', 'propka (default) or fixed', _ALL_MODES),
+    ('chemistry', 'ph', 'ph', 'float', 'PROPKA pH (default: 7.4)', _ALL_MODES),
+    ('electrostatics', 'solver', 'solver', 'str', 'coulomb (default, built-in), apbs, pbsa', ('cationize', 'mix')),
+    ('electrostatics', 'temperature_K', 'temperature', 'float', 'Kelvin', ('cationize', 'mix')),
+    ('electrostatics', 'solvent_dielectric', 'solvent_dielectric', 'float', '', ('cationize', 'mix')),
+    ('electrostatics', 'salt_M', 'salt', 'float', 'Monovalent salt, mol/L', ('cationize', 'mix')),
+    ('electrostatics', 'probe_radius_A', 'probe_radius', 'float', 'Probe LJ half-Rmin, Å (default: 1.369)', ('cationize',)),
+    ('electrostatics', 'cationize_probe_radius_A', 'cationize_probe_radius', 'float', 'Cationize probe radius, Å (default: 1.369)', ('mix',)),
+    ('electrostatics', 'sampling_spacing_A', 'sampling_spacing', 'float', 'Candidate lattice spacing, Å', ('cationize', 'mix')),
+    ('electrostatics', 'sphere_radius_A', 'sphere_radius', 'float', 'Sampling sphere around candidate groups, Å', ('cationize', 'mix')),
+    ('electrostatics.pb', 'solute_dielectric', 'solute_dielectric', 'float', 'apbs/pbsa only', ('cationize', 'mix')),
+    ('electrostatics.pb', 'ion_radius_A', 'pb_ion_radius', 'float', 'apbs/pbsa only', ('cationize', 'mix')),
+    ('electrostatics.pb', 'spacing_A', 'pb_spacing', 'float', 'PB fine-grid spacing, Å (apbs/pbsa only)', ('cationize', 'mix')),
+    ('electrostatics.pb', 'nonlinear', 'pbsa_nonlinear', 'bool', 'pbsa only', ('cationize', 'mix')),
+    ('electrostatics.pb', 'apbs', 'apbs', 'executable', 'Path or name of apbs', ('cationize', 'mix')),
+    ('electrostatics.pb', 'pbsa', 'pbsa', 'executable', 'Path or name of pbsa', ('cationize', 'mix')),
+    ('accessibility', 'probe_radius_A', 'probe_radius', 'float', 'Accessible-volume probe radius, Å (default: 1.4)', ('anionize',)),
+    ('accessibility', 'anionize_probe_radius_A', 'anionize_probe_radius', 'float', 'Anionize probe radius, Å (default: 1.4)', ('mix',)),
     ('accessibility', 'sampling_spacing_A', 'sampling_spacing', 'float', 'Candidate lattice spacing, Å', ('anionize',)),
-    ('accessibility', 'sphere_radius_A', 'sphere_radius', 'float', 'Sampling sphere around the amine nitrogen, Å', ('anionize',)),
-    ('minimization', 'engine', 'engine', 'str', 'openmm, amber, sander, pmemd', ('cationize', 'anionize')),
-    ('minimization', 'engine_executable', 'engine_executable', 'executable', 'Serial sander or pmemd', ('cationize', 'anionize')),
-    ('minimization', 'platform', 'platform', 'str', 'auto, CPU, CUDA, OpenCL, Reference', ('cationize', 'anionize')),
-    ('minimization', 'threads', 'threads', 'threads', 'OpenMM CPU threads ("auto" or positive int)', ('cationize', 'anionize')),
-    ('minimization', 'restraint_atoms', 'restraint_atoms', 'str', 'backbone (MD default) or heavy (crystal/docking)', ('cationize', 'anionize')),
-    ('minimization', 'restraint_kcal_mol_A2', 'restraint', 'float', 'Restraint force constant in kcal/(mol Å²)', ('cationize', 'anionize')),
-    ('minimization', 'tolerance_kcal_mol_A', 'tolerance', 'float', 'RMS force target', ('cationize', 'anionize')),
-    ('minimization', 'max_iterations', 'max_iterations', 'int', '', ('cationize', 'anionize')),
-    ('sterics', 'beam_width', 'beam_width', 'int', 'Rotamer search width', ('cationize', 'anionize')),
-    ('selection', 'relaxed_ranking', 'relaxed_ranking', 'bool', 'Rank on the minimized structure at every step', ('cationize', 'anionize')),
-    ('selection', 'site_order', 'site_order', 'path', 'Custom site list (A:42, chain,residue,group CSV) or saved SITE_ORDER.csv', ('cationize', 'anionize')),
+    ('accessibility', 'sphere_radius_A', 'sphere_radius', 'float', 'Sampling sphere around amine nitrogen, Å', ('anionize',)),
+    ('minimization', 'engine', 'engine', 'str', 'openmm (default), amber, sander, pmemd', _ALL_MODES),
+    ('minimization', 'engine_executable', 'engine_executable', 'executable', 'Serial sander or pmemd path', _ALL_MODES),
+    ('minimization', 'platform', 'platform', 'str', 'auto (default), CPU, CUDA, OpenCL, Reference', _ALL_MODES),
+    ('minimization', 'threads', 'threads', 'threads', 'OpenMM CPU threads ("auto" or positive int)', _ALL_MODES),
+    ('minimization', 'restraint_atoms', 'restraint_atoms', 'str', 'backbone (default, MD) or heavy (crystal/docking)', _ALL_MODES),
+    ('minimization', 'restraint_k_kcal_mol_A2', 'restraint_k', 'float', 'Restraint force constant, kcal/(mol Å²)', _ALL_MODES),
+    ('minimization', 'min_tolerance_kcal_mol_A', 'min_tolerance', 'float', 'RMS force tolerance, kcal/(mol Å)', _ALL_MODES),
+    ('minimization', 'min_steps', 'min_steps', 'int', 'Maximum minimizer steps', _ALL_MODES),
+    ('sterics', 'beam_width', 'beam_width', 'int', 'Rotamer search width', _ALL_MODES),
+    ('selection', 'rerank_each_step', 'rerank_each_step', 'bool', 'Re-rank on the minimized structure at every step', _ALL_MODES),
+    ('selection', 'site_order', 'site_order', 'path', 'Custom site list (A:42, CSV) or saved SITE_ORDER.csv', _SINGLE_MODES),
+    ('selection', 'cationize_site_order', 'cationize_site_order', 'path', 'Custom cationize site order file', ('mix',)),
+    ('selection', 'anionize_site_order', 'anionize_site_order', 'path', 'Custom anionize site order file', ('mix',)),
 )
 FIELDS = tuple(row[:5] for row in _ALL_FIELDS)
+
+# Backward-compatible TOML key aliases from earlier configs
+_LEGACY_ALIASES = {
+    ('chemistry', 'mode'): ('mode', 'str'),
+    ('minimization', 'restraint_kcal_mol_A2'): ('restraint_k', 'float'),
+    ('minimization', 'tolerance_kcal_mol_A'): ('min_tolerance', 'float'),
+    ('minimization', 'max_iterations'): ('min_steps', 'int'),
+    ('selection', 'relaxed_ranking'): ('rerank_each_step', 'bool'),
+}
 
 
 def _convert(value, kind, label, base):
@@ -73,6 +94,17 @@ def _convert(value, kind, label, base):
         raise ValueError(f'Configuration key {label} has the wrong type (expected {kind})')
     if kind == 'float' and number:
         return float(value)
+    if kind == 'percent':
+        if isinstance(value, bool):
+            raise ValueError(f'Configuration key {label} has the wrong type (expected percentage)')
+        text = str(value).strip()
+        try:
+            dec = Decimal(text)
+        except InvalidOperation as exc:
+            raise ValueError(f'Configuration key {label} has the wrong type (expected percentage)') from exc
+        if not dec.is_finite() or not 0 <= dec <= 100:
+            raise ValueError(f'Configuration key {label} must be between 0 and 100')
+        return format(dec.normalize(), 'f')
     if kind == 'str' and isinstance(value, str):
         return value
     if kind == 'strings' and isinstance(value, list) and value and all(isinstance(v, str) for v in value):
@@ -109,6 +141,7 @@ def load_config(path, choices):
     path = Path(path)
     data = tomllib.loads(path.read_text(encoding='utf-8'))
     known = {(section, key): (destination, kind) for section, key, destination, kind, _ in FIELDS}
+    known.update(_LEGACY_ALIASES)
     sections = {section for section, *_ in FIELDS}
     flat = []
 
@@ -124,6 +157,7 @@ def load_config(path, choices):
     values = {}
     has_accessibility = False
     has_electrostatics = False
+    has_mix = False
     for section, key, value in flat:
         label = f'{section}.{key}' if section else key
         if (section, key) not in known:
@@ -132,6 +166,8 @@ def load_config(path, choices):
             has_accessibility = True
         if section in {'electrostatics', 'electrostatics.pb'}:
             has_electrostatics = True
+        if section == 'mix':
+            has_mix = True
         destination, kind = known[section, key]
         converted = _convert(value, kind, label, path.resolve().parent)
         allowed = choices.get(destination)
@@ -141,7 +177,9 @@ def load_config(path, choices):
                     raise ValueError(f'Configuration key {label}: {item!r} is not one of {", ".join(allowed)}')
         values[destination] = converted
     if 'mode' not in values:
-        if has_accessibility and not has_electrostatics:
+        if has_mix:
+            values['mode'] = 'mix'
+        elif has_accessibility and not has_electrostatics:
             values['mode'] = 'anionize'
         elif has_electrostatics and not has_accessibility:
             values['mode'] = 'cationize'
@@ -155,6 +193,8 @@ def _literal(value, kind):
         return repr(value) if isinstance(value, int) and not isinstance(value, bool) else json.dumps(str(value))
     if kind in {'int', 'float'}:
         return repr(value)
+    if kind == 'percent':
+        return str(value)
     if kind == 'numbers':
         return '[' + ', '.join(str(v) for v in value) + ']'
     if kind == 'strings':
@@ -177,12 +217,13 @@ def _portable_path(value, base_dir):
 
 
 def render_config(values, title=None, *, base_dir=None, mode=None):
-    """Return annotated TOML for the selected mode; unset keys are written as comments."""
-    resolved_mode = normalize_mode(mode or values.get('mode') or 'cationize')
+    """Return annotated TOML for ``cationize``, ``anionize``, or ``mix``."""
+    raw_mode = (mode or values.get('mode') or 'cationize').strip().lower()
+    resolved_mode = 'mix' if raw_mode == 'mix' else normalize_mode(raw_mode)
     heading = title or f'supercharge-protein {resolved_mode} run settings'
     lines = [
         f'# {heading}',
-        f'# Use with: supercharge-protein {resolved_mode} --config FILE',
+        f'# Use with: supercharge-protein {resolved_mode} -c FILE',
         '# Command-line flags override this file.',
     ]
     current = None
@@ -192,7 +233,7 @@ def render_config(values, title=None, *, base_dir=None, mode=None):
         if section != current:
             lines += ['', f'[{section}]']
             current = section
-        value = resolved_mode if (section, key) == ('chemistry', 'mode') else values.get(destination)
+        value = values.get(destination)
         note = f'  # {comment}' if comment else ''
         if value is None:
             lines.append(f'# {key} ={note}')

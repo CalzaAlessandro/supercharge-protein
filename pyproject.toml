@@ -55,6 +55,7 @@ packages = ["src/supercharge_protein"]
 [tool.hatch.build.targets.wheel.shared-data]
 "parameters/cationize" = "share/supercharge-protein/parameters/cationize"
 "parameters/anionize" = "share/supercharge-protein/parameters/anionize"
+"parameters/mixed" = "share/supercharge-protein/parameters/mixed"
 
 [tool.hatch.build.targets.sdist]
 include = [

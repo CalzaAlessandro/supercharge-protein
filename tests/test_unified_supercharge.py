@@ -62,6 +62,7 @@ class TestModesAndCatalog(unittest.TestCase):
         self.assertEqual(mode_spec('anionize').custom_atom_type, 'ZC')
         self.assertEqual(len(catalog.templates('cationize')), 32)
         self.assertEqual(len(catalog.templates('anionize')), 28)
+        self.assertEqual(len(catalog.templates('mixed')), 3)
 
     def test_bundled_libraries_and_mode_inference(self):
         cat_dir = default_parameters('cationize')
@@ -75,10 +76,8 @@ class TestModesAndCatalog(unittest.TestCase):
 
 
 class TestParameterMatrixAndCoexistence(unittest.TestCase):
-    def test_all_60_templates_across_3_force_fields_180_pairs(self):
-        """Verify XML generation, JC/ZC custom types, and exact RESP charges for all 60 x 3 pairs."""
-        import os
-
+    def test_all_63_templates_across_3_force_fields_189_pairs(self):
+        """Verify XML generation, JC/ZC custom types, and exact RESP charges for all 63 x 3 pairs."""
         for mode, expected_count, custom_type in (('cationize', 32, 'JC'), ('anionize', 28, 'ZC')):
             folder = default_parameters(mode)
             tlist = catalog.templates(mode)
@@ -88,20 +87,40 @@ class TestParameterMatrixAndCoexistence(unittest.TestCase):
                 root = ET.fromstring(xml_text)
                 residues = {r.get('name'): r for r in root.findall('Residues/Residue')}
                 self.assertEqual(len(residues), expected_count, f'{mode}/{ff_name}')
-                # Check custom type present in AtomTypes & PeriodicTorsionForce
                 atom_types = {t.get('name') for t in root.findall('AtomTypes/Type')}
                 self.assertTrue(any(name.endswith(custom_type) for name in atom_types), f'{mode}/{ff_name} missing {custom_type}')
-                # Verify OpenMM ForceField loads cleanly with vacuum and GBn2
                 ff_vac = load_forcefield(folder, ff_name, implicit=False, mode=mode)
                 ff_gb = load_forcefield(folder, ff_name, implicit=True, mode=mode)
                 self.assertIsNotNone(ff_vac)
                 self.assertIsNotNone(ff_gb)
-                # Verify every template integer formal charge in .lib
                 if ff_name == 'ff14SB':
                     for spec in tlist:
                         unit = read_units(folder / f"{spec['name']}.lib")[spec['name']]
                         total_q = math.fsum(a['initial_template_charge_e'] for a in unit['atoms'])
                         self.assertAlmostEqual(total_q, spec['formal_charge'], delta=3e-5)
+
+        # Mixed bivalent templates (ASM, GLM, LYM) across all 3 force fields (vac + GBn2)
+        mixed_dir = default_parameters('mixed')
+        cat_dir = default_parameters('cationize')
+        ani_dir = default_parameters('anionize')
+        mixed_list = catalog.templates('mixed')
+        self.assertEqual(len(mixed_list), 3)
+        sources = [('mixed', spec['name']) for spec in mixed_list]
+        for ff_name in ('ff14SB', 'ff19SB', 'ff99SBildn'):
+            ff_vac = load_forcefield(
+                cat_dir, ff_name, implicit=False, mode='cationize',
+                extra_folder=ani_dir, mixed_folder=mixed_dir, template_sources=sources,
+            )
+            ff_gb = load_forcefield(
+                cat_dir, ff_name, implicit=True, mode='cationize',
+                extra_folder=ani_dir, mixed_folder=mixed_dir, template_sources=sources,
+            )
+            self.assertIsNotNone(ff_vac)
+            self.assertIsNotNone(ff_gb)
+        for spec in mixed_list:
+            unit = read_units(mixed_dir / f"{spec['name']}.lib")[spec['name']]
+            total_q = math.fsum(a['initial_template_charge_e'] for a in unit['atoms'])
+            self.assertAlmostEqual(total_q, spec['formal_charge'], delta=3e-5)
 
     def test_jc_and_zc_coexist_in_single_openmm_forcefield(self):
         """Both JC (cationize) and ZC (anionize) frcmods load together without conflict alongside native PRO."""
@@ -141,16 +160,35 @@ class TestPreflightAndPreparation(unittest.TestCase):
 
 
 class TestConfigAndCLI(unittest.TestCase):
-    def test_init_config_both_modes_and_roundtrip(self):
+    def test_init_config_all_workflows_and_roundtrip(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for mode in ('cationize', 'anionize'):
+            for mode in ('cationize', 'anionize', 'mix'):
                 cfg_path = Path(tmp) / f'{mode}.toml'
                 rc = main([mode, '--init-config', str(cfg_path)])
                 self.assertEqual(rc, 0)
                 text = cfg_path.read_text(encoding='utf-8')
-                self.assertIn(f'mode = "{mode}"', text)
-                loaded = load_config(cfg_path, {'mode': VALID_MODES, 'force_field': ('ff14SB', 'ff19SB', 'ff99SBildn')})
+                self.assertIn(f'supercharge-protein {mode} -c FILE', text)
+                loaded = load_config(
+                    cfg_path,
+                    {
+                        'mode': ('cationize', 'anionize', 'mix'),
+                        'force_field': ('ff14SB', 'ff19SB', 'ff99SBildn'),
+                        'order': ('alternate', 'cationize-first', 'anionize-first'),
+                        'start_with': ('cationize', 'anionize'),
+                    },
+                )
                 self.assertEqual(loaded['mode'], mode)
+
+    def test_clean_subcommand_surface(self):
+        from supercharge_protein.cli import parser
+        p = parser()
+        sub = next(a for a in p._actions if a.dest == 'command')
+        self.assertEqual(
+            set(sub.choices),
+            {'fetch', 'model', 'check', 'prepare', 'cationize', 'anionize', 'mix', 'doctor'},
+        )
+        self.assertNotIn('run', sub.choices)
+        self.assertNotIn('parameterize', sub.choices)
 
     def test_doctor_reports_both_libraries(self):
         buf = io.StringIO()
@@ -162,6 +200,7 @@ class TestConfigAndCLI(unittest.TestCase):
         self.assertTrue(report['capabilities']['runtime']['available'])
         self.assertEqual(report['libraries']['cationize']['templates'], 32)
         self.assertEqual(report['libraries']['anionize']['templates'], 28)
+        self.assertEqual(report['libraries']['mixed']['templates'], 3)
 
 
 class TestEndToEndWorkflows(unittest.TestCase):
@@ -230,9 +269,9 @@ class TestEndToEndWorkflows(unittest.TestCase):
             for mode, pdb in (('cationize', CAT_PEPTIDE), ('anionize', ANI_PEPTIDE)):
                 out = Path(tmp) / f'{mode}_ff19sb'
                 rc = main([
-                    'run', '--mode', mode, '--pdb', str(pdb), '--output', str(out),
-                    '--percentages', '100', '--formats', 'amber', 'gromacs',
-                    '--force-field', 'ff19SB', '--platform', 'CPU', '--threads', '1',
+                    mode, '-i', str(pdb), '-o', str(out),
+                    '-p', '100', '-f', 'amber', 'gromacs',
+                    '--force-field', 'ff19SB', '--platform', 'CPU', '-j', '1',
                 ])
                 self.assertEqual(rc, 0)
                 params = json.loads((out / '100/exports/PARAMETERS.json').read_text())

@@ -95,7 +95,7 @@ def supported_native_contexts(force_field='ff14SB'):
                     if prefix + state in names] for state in SUPPORTED_NATIVE_STATES}
 
 
-def apply_native_states(structure, changes, parameters_dir, force_field='ff14SB', *, mode=None, extra_folder=None):
+def apply_native_states(structure, changes, parameters_dir, force_field='ff14SB', *, mode=None, extra_folder=None, mixed_folder=None):
     """Return (typed ParmEd structure, OpenMM System, validated change record)."""
     import numpy as np
     import parmed
@@ -205,7 +205,7 @@ def apply_native_states(structure, changes, parameters_dir, force_field='ff14SB'
         atom.xx, atom.xy, atom.xz = old_xyz[index]
     typed, system = parameterize(
         rebuilt, parameters_dir, force_field=force_field, implicit=False,
-        mode=resolved_mode, extra_folder=extra_folder,
+        mode=resolved_mode, extra_folder=extra_folder, mixed_folder=mixed_folder,
     )
     typed_keys = keys(typed)
 

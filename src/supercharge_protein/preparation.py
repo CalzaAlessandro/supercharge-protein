@@ -164,7 +164,7 @@ def prepare_pdb(source, output, *, pH=7.4, protonation='propka', uniprot_record=
     his_note = (
         'Initial histidine charge states were assigned with PROPKA; neutral tautomers use supplied evidence or OpenMM H-bond geometry.'
         if histidines else
-        f'Protonation mode is fixed; {len(unlabelled_his)} unlabelled HIS residue(s) retained verbatim (assign HID/HIE/HIP or run with --protonation propka before supercharge-protein run).'
+        f'Protonation mode is fixed; {len(unlabelled_his)} unlabelled HIS residue(s) retained verbatim (assign HID/HIE/HIP or run with --protonation propka before supercharge-protein cationize/anionize/mix).'
         if unlabelled_his else
         'No histidine H changes; protonation state labels retained verbatim.'
         if protonation == 'fixed' else

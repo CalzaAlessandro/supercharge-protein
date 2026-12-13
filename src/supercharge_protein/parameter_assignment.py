@@ -12,7 +12,7 @@ from .catalog import by_name, find_any
 from .forcefields import check_bonded_coverage, data_directory, load_forcefield, profile
 from .modes import infer_mode_from_library
 from .off import read_units
-from .resources import companion_parameters
+from .resources import companion_parameters, mixed_parameters
 
 
 def _residue_template_owners(structure):
@@ -116,7 +116,8 @@ def _expected_cmap(ff, topology, force_field, *, atom_types=None):
     return count
 
 
-def parameterize(structure, folder, force_field='ff14SB', implicit=False, names=None, *, mode=None, extra_folder=None):
+def parameterize(structure, folder, force_field='ff14SB', implicit=False, names=None, *,
+                 mode=None, extra_folder=None, mixed_folder=None):
     """Return (ParmEd structure, OpenMM System), preserving graph and fitted q."""
     profile(force_field)
     import parmed
@@ -128,25 +129,34 @@ def parameterize(structure, folder, force_field='ff14SB', implicit=False, names=
     other_mode = 'anionize' if resolved_mode == 'cationize' else 'cationize'
     owners = _residue_template_owners(structure)
     used_modes = {owner_mode for owner_mode, _ in owners.values()}
-    has_other = other_mode in used_modes
+    has_mixed_tpl = 'mixed' in used_modes
+    has_other = (other_mode in used_modes) or has_mixed_tpl
     resolved_extra = Path(extra_folder) if extra_folder is not None else (
         companion_parameters(folder, resolved_mode) if has_other else None
     )
+    resolved_mixed = Path(mixed_folder) if mixed_folder is not None else (
+        mixed_parameters(folder) if has_mixed_tpl else None
+    )
     if has_other and resolved_extra is None:
-        raise ValueError(f'Structure contains {other_mode} modified residues but no {other_mode} parameter library was found')
+        raise ValueError(f'Structure contains {other_mode}/mixed modified residues but no {other_mode} parameter library was found')
+    if has_mixed_tpl and resolved_mixed is None:
+        raise ValueError('Structure contains mixed bivalent residues (ASM/GLM/LYM) but no mixed parameter library was found')
     folders = {resolved_mode: Path(folder)}
     if resolved_extra is not None:
         folders[other_mode] = resolved_extra
+    if resolved_mixed is not None:
+        folders['mixed'] = resolved_mixed
 
-    if has_other:
+    if has_other or has_mixed_tpl:
         sources = sorted(set(owners.values()))
         if names is not None:
             for name in names:
-                if (resolved_mode, name) not in sources and (other_mode, name) not in sources:
+                if not any(n == name for _, n in sources):
                     sources.append((resolved_mode, name))
         ff = load_forcefield(
             folder, force_field, implicit, None,
-            mode=resolved_mode, extra_folder=resolved_extra, template_sources=sources,
+            mode=resolved_mode, extra_folder=resolved_extra, mixed_folder=resolved_mixed,
+            template_sources=sources,
         )
     else:
         if names is None:

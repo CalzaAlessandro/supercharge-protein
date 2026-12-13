@@ -1,5 +1,5 @@
 # supercharge-protein cationize run settings
-# Use with: supercharge-protein cationize --config run_cationize.toml
+# Use with: supercharge-protein cationize -c run_cationize.toml
 
 [input]
 pdb = "1n5u_native_ready.pdb"
@@ -12,7 +12,6 @@ export_every_step = false
 keep_maps = false
 
 [chemistry]
-mode = "cationize"
 force_field = "ff14SB"
 protonation = "propka"
 ph = 7.4
@@ -31,12 +30,12 @@ engine = "openmm"
 platform = "auto"
 threads = "auto"
 restraint_atoms = "backbone"
-restraint_kcal_mol_A2 = 10.0
-tolerance_kcal_mol_A = 0.1
-max_iterations = 20000
+restraint_k_kcal_mol_A2 = 10.0
+min_tolerance_kcal_mol_A = 0.1
+min_steps = 20000
 
 [sterics]
 beam_width = 8
 
 [selection]
-relaxed_ranking = false
+rerank_each_step = false

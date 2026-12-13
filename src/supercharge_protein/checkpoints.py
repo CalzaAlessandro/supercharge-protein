@@ -101,16 +101,17 @@ def save_checkpoint(structure, system, directory, metadata, *,
     if formats is not None:
         from .exports import export_system
         extra_folder = metadata.get('companion_parameters_dir')
+        mixed_folder = metadata.get('mixed_parameters_dir')
         if vacuum_fn is None:
             from .parameter_assignment import parameterize
             physical, _ = parameterize(
                 structure, metadata['parameters_dir'], force_field=force_field,
-                mode=resolved_mode, extra_folder=extra_folder,
+                mode=resolved_mode, extra_folder=extra_folder, mixed_folder=mixed_folder,
             )
         else:
             physical, _ = vacuum_fn(
                 structure, metadata['parameters_dir'], force_field,
-                mode=resolved_mode, extra_folder=extra_folder,
+                mode=resolved_mode, extra_folder=extra_folder, mixed_folder=mixed_folder,
             )
         record['physical_exports'] = export_system(
             physical, directory / 'exports', formats=formats or ('amber',), force_field=force_field

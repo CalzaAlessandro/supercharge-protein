@@ -187,7 +187,7 @@ def append_frcmod_xml(root, bundle, native, *, include_nonbonded=True):
     return extra_types, extra_nb
 
 
-def custom_xml(folder, force_field, names=None, *, data_dir=None, mode=None, extra_folder=None, template_sources=None):
+def custom_xml(folder, force_field, names=None, *, data_dir=None, mode=None, extra_folder=None, mixed_folder=None, template_sources=None):
     from .catalog import by_name
     from .off import read_units
     from .topology import _REUSED_MAPS
@@ -197,6 +197,8 @@ def custom_xml(folder, force_field, names=None, *, data_dir=None, mode=None, ext
     folders = {resolved_mode: Path(folder)}
     if extra_folder is not None:
         folders[other_mode] = Path(extra_folder)
+    if mixed_folder is not None:
+        folders['mixed'] = Path(mixed_folder)
     xml_path = Path(data_dir or data_directory()) / profile(force_field)['xml']
     stamp = os.stat(xml_path)
     native = _parsed_native_xml(os.fspath(xml_path), stamp.st_mtime_ns, stamp.st_size)
@@ -251,7 +253,7 @@ def custom_xml(folder, force_field, names=None, *, data_dir=None, mode=None, ext
         raise ValueError('Missing native nonbonded definition for ' + type_name)
 
     def _emit_template(owner_mode, name, library):
-        spec_owner = mode_spec(owner_mode)
+        type_prefix = 'mixed' if owner_mode == 'mixed' else mode_spec(owner_mode).type_prefix
         spec = by_name(name, mode=owner_mode)
         source_name = ('N' if spec['context'] == 'n_terminal' else 'C' if spec['context'] == 'c_terminal' else '') + spec['parent']
         cym_fallback = source_name not in templates and spec['parent'] == 'CYM'
@@ -264,7 +266,17 @@ def custom_xml(folder, force_field, names=None, *, data_dir=None, mode=None, ext
         inverse = {new: old for old, new in mapping.items()}
         unit = read_units(library)[name]
         residue = E.SubElement(residues, 'Residue', name=name)
-        if owner_mode == 'anionize':
+        if owner_mode == 'mixed':
+            changed = set()
+            if spec.get('side_mode') == 'anionize':
+                changed |= {'NZ', 'CB', 'CG', 'CD', 'CE'}
+            elif spec.get('side_mode') == 'cationize':
+                changed |= {'CG', 'CD', 'OD1', 'OE1'}
+            if spec.get('terminal_mode') == 'anionize':
+                changed |= {'N'}
+            elif spec.get('terminal_mode') == 'cationize':
+                changed |= {'O'}
+        elif owner_mode == 'anionize':
             changed = (
                 ({'NZ', 'CB', 'CG', 'CD', 'CE'} if 'side' in spec['modified_groups'] else set())
                 | ({'N'} if 'terminal' in spec['modified_groups'] else set())
@@ -281,7 +293,7 @@ def custom_xml(folder, force_field, names=None, *, data_dir=None, mode=None, ext
             type_name = parent.get(role) if atom['atomic_number'] != 1 and role not in changed else None
             type_name = type_name or basic_type(atom['amber_type'], atom['atomic_number'])
             if not per_residue_charge:
-                unique = f'{spec_owner.type_prefix}-{name}-{atom["name"]}'
+                unique = f'{type_prefix}-{name}-{atom["name"]}'
                 attributes = dict(types[type_name].attrib)
                 attributes['name'] = unique
                 E.SubElement(custom_types, 'Type', **attributes)
@@ -342,7 +354,7 @@ def check_bonded_coverage(system, topology):
 
 
 @lru_cache(maxsize=64)
-def _cached_forcefield(folder_str, extra_folder_str, force_field, implicit, names_key, sources_key, stamp, mode):
+def _cached_forcefield(folder_str, extra_folder_str, mixed_folder_str, force_field, implicit, names_key, sources_key, stamp, mode):
     """Build and cache OpenMM ForceField objects across repeated steps."""
     import io
     from openmm.app import ForceField
@@ -359,7 +371,8 @@ def _cached_forcefield(folder_str, extra_folder_str, force_field, implicit, name
             *files,
             io.StringIO(template_xml(
                 folder_str, names, mode=mode,
-                extra_folder=extra_folder_str, template_sources=sources,
+                extra_folder=extra_folder_str, mixed_folder=mixed_folder_str,
+                template_sources=sources,
             )),
         )
     files = [profile(force_field)['xml']]
@@ -369,22 +382,26 @@ def _cached_forcefield(folder_str, extra_folder_str, force_field, implicit, name
         *files,
         io.StringIO(custom_xml(
             folder_str, force_field, names, mode=mode,
-            extra_folder=extra_folder_str, template_sources=sources,
+            extra_folder=extra_folder_str, mixed_folder=mixed_folder_str,
+            template_sources=sources,
         )),
     )
 
 
 def load_forcefield(folder, force_field='ff14SB', implicit=False, names=None, *,
-                    mode=None, extra_folder=None, template_sources=None):
+                    mode=None, extra_folder=None, mixed_folder=None, template_sources=None):
     """Return a cached OpenMM ForceField invalidated if any loaded library file changes."""
     profile(force_field)
     folder_path = Path(folder).resolve()
     resolved_mode = infer_mode_from_library(folder_path) if mode is None else mode
     other_mode = 'anionize' if resolved_mode == 'cationize' else 'cationize'
     extra_path = Path(extra_folder).resolve() if extra_folder is not None else None
+    mixed_path = Path(mixed_folder).resolve() if mixed_folder is not None else None
     folders = {resolved_mode: folder_path}
     if extra_path is not None:
         folders[other_mode] = extra_path
+    if mixed_path is not None:
+        folders['mixed'] = mixed_path
     sources_key = None if template_sources is None else tuple(sorted(set(template_sources)))
     names_key = None if (names is None or sources_key is not None) else tuple(sorted(set(names)))
     if sources_key is not None:
@@ -403,6 +420,7 @@ def load_forcefield(folder, force_field='ff14SB', implicit=False, names=None, *,
     return _cached_forcefield(
         os.fspath(folder_path),
         os.fspath(extra_path) if extra_path is not None else None,
+        os.fspath(mixed_path) if mixed_path is not None else None,
         force_field,
         bool(implicit),
         names_key,

@@ -23,8 +23,11 @@ def _installed_manifest(subdir: str) -> Path | None:
 
 
 def default_parameters(mode: str = 'cationize') -> Path:
-    spec = mode_spec(normalize_mode(mode))
-    subdir = spec.parameters_subdir
+    if (mode or '').strip().lower() == 'mixed':
+        subdir = 'mixed'
+    else:
+        spec = mode_spec(normalize_mode(mode))
+        subdir = spec.parameters_subdir
     source = Path(__file__).resolve().parents[2] / 'parameters' / subdir
     if (source / 'manifest.json').is_file():
         return source
@@ -32,6 +35,18 @@ def default_parameters(mode: str = 'cationize') -> Path:
     if installed is not None:
         return installed.parent
     return Path(sysconfig.get_path('data')) / f'share/supercharge-protein/parameters/{subdir}'
+
+
+def mixed_parameters(folder: str | Path | None = None) -> Path | None:
+    """Locate the mixed bivalent template library (sibling directory first, else bundled default)."""
+    if folder is not None:
+        sibling = Path(folder).resolve().parent / 'mixed'
+        if (sibling / 'manifest.json').is_file():
+            return sibling
+    bundled = default_parameters('mixed')
+    if (bundled / 'manifest.json').is_file():
+        return bundled
+    return None
 
 
 def companion_parameters(folder: str | Path | None, mode: str) -> Path | None:

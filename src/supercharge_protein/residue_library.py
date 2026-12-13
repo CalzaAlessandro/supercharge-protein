@@ -12,8 +12,10 @@ from .modes import infer_mode_from_library, mode_spec
 
 def export_residue_library(source, destination, *, mode=None):
     source, destination = Path(source), Path(destination)
-    resolved_mode = infer_mode_from_library(source) if mode is None else mode
-    spec = mode_spec(resolved_mode)
+    resolved_mode = 'mixed' if (mode or '').strip().lower() == 'mixed' else (
+        infer_mode_from_library(source) if mode is None else mode
+    )
+    spec = None if resolved_mode == 'mixed' else mode_spec(resolved_mode)
     manifest = json.loads((source / 'manifest.json').read_text())
     allowed = {'validated', 'reused_validated_HSA_template', 'RESP_capped_Amber_and_OpenMM_validated'}
     accepted = []
@@ -37,13 +39,25 @@ def export_residue_library(source, destination, *, mode=None):
             or path.name in {name + '.lib' for name in accepted}
         )
     }
-    if resolved_mode == 'cationize':
-        example_line = 'Example: ASC.lib is the internal Asp product; ASX.lib is its N-terminal\ncounterpart.'
-        heading = '# Individual cationized residue templates'
+    if resolved_mode == 'mixed':
+        text = '''# Mixed bivalent terminal residue templates (ASM, GLM, LYM)
+
+Each NAME.lib is one doubly modified terminal residue in Amber OFF format:
+- ASM: N-terminal Asp with succinylated alpha-amine and amidated side chain (q = 0)
+- GLM: N-terminal Glu with succinylated alpha-amine and amidated side chain (q = 0)
+- LYM: C-terminal Lys with amidated alpha-carboxyl and succinylated side chain (q = 0)
+
+These templates use both JC (cationize_torsions.frcmod) and ZC (anionize_torsions.frcmod)
+custom torsion atom types alongside standard Amber protein parameters.
+'''
     else:
-        example_line = 'Example: LSU.lib is the internal succinyl-lysine; LSN.lib is its N-terminal\ncounterpart and ALZ.lib is an N-terminal Ala whose amino group is succinylated.'
-        heading = '# Individual succinylated residue templates'
-    text = f'''{heading}
+        if resolved_mode == 'cationize':
+            example_line = 'Example: ASC.lib is the internal Asp product; ASX.lib is its N-terminal\ncounterpart.'
+            heading = '# Individual cationized residue templates'
+        else:
+            example_line = 'Example: LSU.lib is the internal succinyl-lysine; LSN.lib is its N-terminal\ncounterpart and ALZ.lib is an N-terminal Ala whose amino group is succinylated.'
+            heading = '# Individual succinylated residue templates'
+        text = f'''{heading}
 
 Each NAME.lib is one residue in Amber OFF format. The .lib extension is a
 filename convention; a duplicate .off file is not required. Original template

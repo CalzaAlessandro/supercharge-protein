@@ -140,7 +140,7 @@ print(json.dumps({name:force_field_status(name) for name in json.loads(sys.argv[
 def _library_report() -> dict:
     from .resources import default_parameters
     libraries = {}
-    for mode, expected in (("cationize", 32), ("anionize", 28)):
+    for mode, expected in (("cationize", 32), ("anionize", 28), ("mixed", 3)):
         folder = default_parameters(mode)
         manifest = folder / "manifest.json"
         if manifest.is_file():
@@ -170,6 +170,7 @@ def inspect_dependencies(root: Path, python: str | Path | None = None,
         "runtime": {"available": runtime},
         "cationize_library": {"available": libraries["cationize"]["available"], "templates": libraries["cationize"]["templates"]},
         "anionize_library": {"available": libraries["anionize"]["available"], "templates": libraries["anionize"]["templates"]},
+        "mixed_library": {"available": libraries["mixed"]["available"], "templates": libraries["mixed"]["templates"]},
         "openmm_minimization": {"available": bool(py["packages"].get("openmm", {}).get("satisfies"))},
         "amber_minimization": {"available": amber, "note": "Executable detected; simulation and licence not tested"},
         "amber_topology": {"available": bool(programs["tleap"])},

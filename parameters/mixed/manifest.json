@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "forcefield": "ff14SB-compatible",
+  "mode": "mixed",
+  "fixed_introduced_amine": true,
+  "fixed_introduced_carboxylate": true,
+  "templates": [
+    {
+      "name": "ASM",
+      "parent": "ASP",
+      "context": "n_terminal",
+      "modified_groups": [
+        "side",
+        "terminal"
+      ],
+      "side_mode": "cationize",
+      "terminal_mode": "anionize",
+      "formal_charge": 0,
+      "source_unit": "NASP",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": 3e-06,
+      "library_sha256": "5a2d96fe94e8505f97a78878ea377fdb6b200f494be4aff7dca0d28dcc1a929b",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.032683
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.030376
+        }
+      ]
+    },
+    {
+      "name": "GLM",
+      "parent": "GLU",
+      "context": "n_terminal",
+      "modified_groups": [
+        "side",
+        "terminal"
+      ],
+      "side_mode": "cationize",
+      "terminal_mode": "anionize",
+      "formal_charge": 0,
+      "source_unit": "NGLU",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": 0.0,
+      "library_sha256": "a26787049e4a79cef0e0bcbf71c69588c3055bb3c0f3192fc9b8884c972ba781",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.032983
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.03035
+        }
+      ]
+    },
+    {
+      "name": "LYM",
+      "parent": "LYS",
+      "context": "c_terminal",
+      "modified_groups": [
+        "side",
+        "terminal"
+      ],
+      "side_mode": "anionize",
+      "terminal_mode": "cationize",
+      "formal_charge": 0,
+      "source_unit": "CLYS",
+      "disulfide": false,
+      "status": "RESP_capped_Amber_and_OpenMM_validated",
+      "charge_e": 2e-06,
+      "library_sha256": "43feb2d6dae583fe71972f1a35a70841b41bc82b585d2296a7a1a0156d73df4a",
+      "metrics": [
+        {
+          "conformation": "alpha",
+          "relative_RMS": 0.025771
+        },
+        {
+          "conformation": "extended",
+          "relative_RMS": 0.034684
+        }
+      ]
+    }
+  ]
+}

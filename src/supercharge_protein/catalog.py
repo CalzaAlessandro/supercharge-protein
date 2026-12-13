@@ -79,7 +79,35 @@ def _anionize_templates():
     return rows
 
 
+MIXED_TEMPLATES = [
+    dict(
+        name='ASM', parent='ASP', context='n_terminal',
+        modified_groups=['side', 'terminal'],
+        side_mode='cationize', terminal_mode='anionize',
+        formal_charge=0, source_unit='NASP', reused_from=None, disulfide=False,
+    ),
+    dict(
+        name='GLM', parent='GLU', context='n_terminal',
+        modified_groups=['side', 'terminal'],
+        side_mode='cationize', terminal_mode='anionize',
+        formal_charge=0, source_unit='NGLU', reused_from=None, disulfide=False,
+    ),
+    dict(
+        name='LYM', parent='LYS', context='c_terminal',
+        modified_groups=['side', 'terminal'],
+        side_mode='anionize', terminal_mode='cationize',
+        formal_charge=0, source_unit='CLYS', reused_from=None, disulfide=False,
+    ),
+]
+
+
+def mixed_templates():
+    return [dict(item, modified_groups=list(item['modified_groups'])) for item in MIXED_TEMPLATES]
+
+
 def templates(mode: str = 'cationize'):
+    if (mode or '').strip().lower() == 'mixed':
+        return mixed_templates()
     mode = normalize_mode(mode)
     return _cationize_templates() if mode == 'cationize' else _anionize_templates()
 
@@ -98,17 +126,28 @@ def resolve(parent: str, context: str, groups, mode: str = 'cationize'):
     return matches[0]
 
 
+def resolve_mixed(parent: str, context: str):
+    """Return the doubly modified bivalent terminal template (ASM, GLM, or LYM)."""
+    matches = [
+        item for item in mixed_templates()
+        if (item['parent'], item['context']) == (parent, context)
+    ]
+    if len(matches) != 1:
+        raise ValueError(f'Unsupported mixed bivalent chemical state: {parent} / {context}')
+    return matches[0]
+
+
 def all_modified_names() -> frozenset[str]:
     return frozenset(
         item['name']
-        for mode in ('cationize', 'anionize')
+        for mode in ('cationize', 'anionize', 'mixed')
         for item in templates(mode)
     )
 
 
 def find_any(name: str) -> list[tuple[str, dict]]:
     matches = []
-    for mode in ('cationize', 'anionize'):
+    for mode in ('cationize', 'anionize', 'mixed'):
         for item in templates(mode):
             if item['name'] == name:
                 matches.append((mode, item))

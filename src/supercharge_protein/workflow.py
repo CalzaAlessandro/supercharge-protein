@@ -77,7 +77,9 @@ class WorkflowConfig:
     site_order_path: Path | None = None
     relaxed_ranking: bool = False
     companion_parameters_dir: Path | None = None
+    mixed_parameters_dir: Path | None = None
     exclude_bivalent_termini: bool = False
+    allow_mixed_templates: bool = False
 
     def resolved_mode(self) -> str:
         return normalize_mode(self.mode)
@@ -95,6 +97,12 @@ class WorkflowConfig:
             return Path(self.companion_parameters_dir).resolve()
         from .resources import companion_parameters
         return companion_parameters(self.parameters_dir, self.resolved_mode())
+
+    def resolved_mixed_parameters(self) -> Path | None:
+        if self.mixed_parameters_dir is not None:
+            return Path(self.mixed_parameters_dir).resolve()
+        from .resources import mixed_parameters
+        return mixed_parameters(self.parameters_dir)
 
 
 def stage_counts(total_groups: int, percentages=(25, 50, 75, 100)):
@@ -251,8 +259,19 @@ def validate_inputs(config: WorkflowConfig):
             p.name: _sha(p) for p in sorted(comp.iterdir())
             if p.is_file() and p.suffix in {'.lib', '.json', '.xml', '.csv', '.frcmod'}
         }
+    if config.mixed_parameters_dir is not None:
+        mp = Path(config.mixed_parameters_dir).resolve()
+        if not (mp / 'manifest.json').is_file():
+            raise FileNotFoundError(mp / 'manifest.json')
+        signature['mixed_parameters_dir'] = str(mp)
+        signature['mixed_parameter_bundle_sha256'] = {
+            p.name: _sha(p) for p in sorted(mp.iterdir())
+            if p.is_file() and p.suffix in {'.lib', '.json', '.xml', '.csv', '.frcmod'}
+        }
     if config.exclude_bivalent_termini:
         signature['exclude_bivalent_termini'] = True
+    if config.allow_mixed_templates:
+        signature['allow_mixed_templates'] = True
     signature['implementation_sha256'] = {name: _sha(Path(__file__).with_name(name)) for name in impl_files}
     output = Path(config.output_dir)
     if output.is_symlink():
@@ -303,22 +322,31 @@ def require_validated_template(parameters_dir, candidate):
 
 def _active_modified_count(info, mode: str) -> int:
     resolved = normalize_mode(mode)
-    return sum(len(residue.modified_groups) for residue in info.residues if residue.source_mode == resolved)
+    total = 0
+    for residue in info.residues:
+        if residue.source_mode == resolved:
+            total += len(residue.modified_groups)
+        elif residue.source_mode == 'mixed':
+            total += 1
+    return total
 
 
 def _other_modified_count(info, mode: str) -> int:
     resolved = normalize_mode(mode)
-    return sum(
-        len(residue.modified_groups)
-        for residue in info.residues
-        if residue.source_mode is not None and residue.source_mode != resolved
-    )
+    total = 0
+    for residue in info.residues:
+        if residue.source_mode == 'mixed':
+            total += 1
+        elif residue.source_mode is not None and residue.source_mode != resolved:
+            total += len(residue.modified_groups)
+    return total
 
 
-def _used_templates(info, parameters_dir, mode='cationize', *, companion_dir=None):
+def _used_templates(info, parameters_dir, mode='cationize', *, companion_dir=None, mixed_dir=None):
     resolved_mode = normalize_mode(mode)
-    from .resources import companion_parameters
+    from .resources import companion_parameters, mixed_parameters
     other_dir = Path(companion_dir).resolve() if companion_dir is not None else None
+    mix_dir = Path(mixed_dir).resolve() if mixed_dir is not None else None
     seen = {}
     for residue in info.residues:
         if not residue.source_spec:
@@ -330,6 +358,12 @@ def _used_templates(info, parameters_dir, mode='cationize', *, companion_dir=Non
             continue
         if owner_mode == resolved_mode:
             lib_dir = Path(parameters_dir)
+        elif owner_mode == 'mixed':
+            if mix_dir is None:
+                mix_dir = mixed_parameters(parameters_dir)
+            if mix_dir is None:
+                raise WorkflowError(f'Missing mixed residue library required for existing residue {name}')
+            lib_dir = mix_dir
         else:
             if other_dir is None:
                 other_dir = companion_parameters(parameters_dir, resolved_mode)
@@ -593,6 +627,7 @@ def _inspect(structure, config: WorkflowConfig):
         structure,
         mode=config.resolved_mode(),
         exclude_bivalent_termini=config.exclude_bivalent_termini,
+        allow_mixed_templates=config.allow_mixed_templates,
     )
 
 
@@ -602,13 +637,14 @@ def _initial_structure(config: WorkflowConfig, *, pdb_report=None):
         return _pdb_structure(config.pdb_path, config.parameters_dir, config.force_field, config.pH,
                               pdb_report=pdb_report, mode=mode)
     companion = config.resolved_companion_parameters()
+    mixed_dir = config.resolved_mixed_parameters()
     structure = _normalize_labels(_load_topology_and_coordinates(config.topology_path, config.coordinates_path))
     typed, system = parameter_assignment.parameterize(
         structure, config.parameters_dir, force_field=config.force_field,
-        mode=mode, extra_folder=companion,
+        mode=mode, extra_folder=companion, mixed_folder=mixed_dir,
     )
     info = _inspect(typed, config)
-    _used_templates(info, config.parameters_dir, mode=mode, companion_dir=companion)
+    _used_templates(info, config.parameters_dir, mode=mode, companion_dir=companion, mixed_dir=mixed_dir)
     return typed, system
 
 
@@ -663,6 +699,11 @@ def inherited_atom_map(structure, residue_state, template, target_spec, *, mode=
         target = roles.get(native, native)
         if atom.atomic_number != 1 and target in product:
             mapping[atom.name] = target
+    # Legacy ASX (reused from NSL) -> canonical ASM maps the already-cationized EDA tail 1-to-1.
+    if residue_state.canonical_name == 'ASX' and target_spec.get('name') == 'ASM':
+        for old_tail, new_tail in (('N2', 'S1'), ('C5', 'S2'), ('C6', 'S3'), ('N3', 'S4')):
+            if old_tail in old and new_tail in product:
+                mapping[old_tail] = new_tail
     old_graph = {name: set() for name in old}
     new_graph = {name: set() for name in product}
     for bond in structure.bonds:
@@ -753,12 +794,13 @@ def _geometry(info):
     return dict(min_bond_A=min_d, max_bond_A=max_d)
 
 
-def _vacuum_system(structure, parameters_dir, force_field, *, mode='cationize', extra_folder=None):
+def _vacuum_system(structure, parameters_dir, force_field, *, mode='cationize', extra_folder=None, mixed_folder=None):
     assigned = getattr(structure, '_supercharge_assignment', None)
     if assigned and assigned['force_field'] == force_field and not assigned['implicit_GBn2'] and assigned.get('mode') == mode:
         return structure, structure._supercharge_system
     return parameter_assignment.parameterize(
-        structure, parameters_dir, force_field=force_field, mode=mode, extra_folder=extra_folder,
+        structure, parameters_dir, force_field=force_field, mode=mode,
+        extra_folder=extra_folder, mixed_folder=mixed_folder,
     )
 
 
@@ -785,7 +827,9 @@ def _minimize(structure, config: WorkflowConfig, reference_positions, directory=
         executable=config.engine_executable, directory=directory, reference_positions=reference_positions,
         restraint_kcal_A2=config.restraint_kcal_A2, tolerance_kcal_A=config.tolerance_kcal_A,
         max_iterations=config.max_iterations, platform=config.platform, threads=config.threads,
-        restraint_indices=indices, mode=mode, extra_folder=config.resolved_companion_parameters(),
+        restraint_indices=indices, mode=mode,
+        extra_folder=config.resolved_companion_parameters(),
+        mixed_folder=config.resolved_mixed_parameters(),
     )
 
 
@@ -840,6 +884,7 @@ def _protonate(structure, directory, config: WorkflowConfig, reference, previous
             structure, changes, config.parameters_dir,
             force_field=config.force_field, mode=mode,
             extra_folder=config.resolved_companion_parameters(),
+            mixed_folder=config.resolved_mixed_parameters(),
         )
         current = _inspect(structure, config)
         structure, minimum = _minimize(structure, config, _reference_positions(current, reference), directory / 'rebuild_minimum')
@@ -903,11 +948,23 @@ def _assign_plan_residue_params(replaced, residx, parameters_dir, force_field, *
     return replaced
 
 
+def _target_library_dir(config: WorkflowConfig, candidate) -> Path:
+    target_name = candidate.target_spec['name']
+    if any(item['name'] == target_name for item in catalog.mixed_templates()):
+        mixed_dir = config.resolved_mixed_parameters()
+        if mixed_dir is None:
+            raise WorkflowError(f'Mixed bivalent template {target_name} requires parameters/mixed/')
+        return mixed_dir
+    return Path(config.parameters_dir)
+
+
 def _mutate(structure, info, candidate, library, config: WorkflowConfig, reference, directory=None, *, relax=True, fast_plan=False):
     import parmed
     mode = config.resolved_mode()
     companion = config.resolved_companion_parameters()
+    mixed_dir = config.resolved_mixed_parameters()
     target_name = candidate.target_spec['name']
+    is_mixed_target = any(item['name'] == target_name for item in catalog.mixed_templates())
     for residue in info.residues:
         if residue.source_mode is not None and residue.source_mode != mode and residue.canonical_name == target_name:
             raise WorkflowError(
@@ -920,11 +977,14 @@ def _mutate(structure, info, candidate, library, config: WorkflowConfig, referen
     state = info.residues[candidate.residue_ordinal - 1]
     mapping = inherited_atom_map(structure, state, template, candidate.target_spec, mode=mode)
     replaced = builder.replace_residue(structure, state.ordinal - 1, template, mapping)
-    typed = _assign_plan_residue_params(replaced, state.ordinal - 1, config.parameters_dir, config.force_field, mode=mode) if (fast_plan or relax) else None
+    typed = (
+        _assign_plan_residue_params(replaced, state.ordinal - 1, config.parameters_dir, config.force_field, mode=mode)
+        if ((fast_plan or relax) and not is_mixed_target) else None
+    )
     if typed is None:
         typed, _ = parameter_assignment.parameterize(
             replaced, config.parameters_dir, force_field=config.force_field,
-            mode=mode, extra_folder=companion,
+            mode=mode, extra_folder=companion, mixed_folder=mixed_dir,
         )
     current = _inspect(typed, config)
     placement = _geometry(current)
@@ -942,13 +1002,19 @@ def _mutate(structure, info, candidate, library, config: WorkflowConfig, referen
             typed, config, _reference_positions(current, reference), directory,
             restraint_indices=_restraint_indices(current, config.restraint_atoms),
         )
-        final, system = _vacuum_system(minimized, config.parameters_dir, config.force_field, mode=mode, extra_folder=companion)
+        final, system = _vacuum_system(
+            minimized, config.parameters_dir, config.force_field,
+            mode=mode, extra_folder=companion, mixed_folder=mixed_dir,
+        )
         final_info = _inspect(final, config)
     elif fast_plan and getattr(typed, '_supercharge_system', None) is None:
         final, system, minimization = typed, None, None
         final_info = current
     else:
-        final, system = _vacuum_system(typed, config.parameters_dir, config.force_field, mode=mode, extra_folder=companion)
+        final, system = _vacuum_system(
+            typed, config.parameters_dir, config.force_field,
+            mode=mode, extra_folder=companion, mixed_folder=mixed_dir,
+        )
         minimization = None
         final_info = _inspect(final, config)
     if (len(final_info.residues) != len(info.residues)
@@ -1273,7 +1339,7 @@ def _plan_site_order(config: WorkflowConfig, structure, reference, total_groups,
                 prev_mut = (candidate.candidate_id, candidate.residue_ordinal, info.coordinates[res_idx].copy(),
                             float(np.max(info.lj_radii_A[res_idx])))
         structure, _, _ = _mutate(
-            structure, info, candidate, require_validated_template(config.parameters_dir, candidate),
+            structure, info, candidate, require_validated_template(_target_library_dir(config, candidate), candidate),
             config, reference, relax=False, fast_plan=fast_plan,
         )
     return selections
@@ -1301,7 +1367,7 @@ def _one_step(structure, info, step, total_groups, steps_root, config: WorkflowC
                               followed=dict(site=target, source='site order file' if forced_site else 'plan'))
         selection = planned if forced_site is None else _selection_record(info, step, candidate, [], [], replayed=True, mode=mode)[1]
     _json(attempt / 'ranking.json', ranking_record, compact=True)
-    library = require_validated_template(config.parameters_dir, candidate)
+    library = require_validated_template(_target_library_dir(config, candidate), candidate)
     score_val = selection.get('score', selection.get('score_kBT'))
     unit_suffix = ' kBT' if mode == 'cationize' else ''
     LOG.info('Step %d: %s -> %s (score %s%s)', step, candidate.candidate_id,
@@ -1309,7 +1375,11 @@ def _one_step(structure, info, step, total_groups, steps_root, config: WorkflowC
     final, system, mutation = _mutate(structure, info, candidate, library, config, reference, attempt / 'minimum')
     final, protonation = _protonate(final, attempt / 'protonation', config, reference, previous_protonation)
     companion = config.resolved_companion_parameters()
-    final, system = _vacuum_system(final, config.parameters_dir, config.force_field, mode=mode, extra_folder=companion)
+    mixed_dir = config.resolved_mixed_parameters()
+    final, system = _vacuum_system(
+        final, config.parameters_dir, config.force_field,
+        mode=mode, extra_folder=companion, mixed_folder=mixed_dir,
+    )
     updated = _inspect(final, config)
     modified = _active_modified_count(updated, mode)
     if modified + len(updated.candidates) != total_groups:
@@ -1326,6 +1396,8 @@ def _one_step(structure, info, step, total_groups, steps_root, config: WorkflowC
     )
     if companion is not None and _other_modified_count(updated, mode) > 0:
         meta['companion_parameters_dir'] = str(companion)
+    if mixed_dir is not None and any(r.source_mode == 'mixed' for r in updated.residues):
+        meta['mixed_parameters_dir'] = str(mixed_dir)
     if mode == 'cationize':
         meta['PB'] = pb
         meta['field_artifacts'] = (
@@ -1434,11 +1506,15 @@ def run(config: WorkflowConfig):
             baseline_audit = attempt / 'protonation'
             LOG.info('Preparing baseline: %s restrained minimization with %s', config.engine, config.force_field)
             companion = config.resolved_companion_parameters()
+            mixed_dir = config.resolved_mixed_parameters()
             structure, baseline_minimum = _minimize(structure, config, _reference_positions(initial, reference), attempt / 'minimum')
             structure, protonation = _protonate(structure, baseline_audit, config, reference)
-            structure, system = _vacuum_system(structure, config.parameters_dir, config.force_field, mode=mode, extra_folder=companion)
+            structure, system = _vacuum_system(
+                structure, config.parameters_dir, config.force_field,
+                mode=mode, extra_folder=companion, mixed_folder=mixed_dir,
+            )
             initial = _inspect(structure, config)
-            used_map = _used_templates(initial, config.parameters_dir, mode=mode, companion_dir=companion)
+            used_map = _used_templates(initial, config.parameters_dir, mode=mode, companion_dir=companion, mixed_dir=mixed_dir)
             template_hashes = {
                 (name if owner_mode == mode else f'{owner_mode}:{name}'): _sha(lib_path)
                 for (owner_mode, name), lib_path in used_map.items()
@@ -1454,6 +1530,8 @@ def run(config: WorkflowConfig):
             )
             if companion is not None and _other_modified_count(initial, mode) > 0:
                 baseline_meta['companion_parameters_dir'] = str(companion)
+            if mixed_dir is not None and any(r.source_mode == 'mixed' for r in initial.residues):
+                baseline_meta['mixed_parameters_dir'] = str(mixed_dir)
             _save_checkpoint(
                 structure, system, baseline, baseline_meta,
                 formats=config.formats, force_field=config.force_field,
@@ -1481,7 +1559,12 @@ def run(config: WorkflowConfig):
             for key_name, digest in record.get('template_hashes', {}).items():
                 if ':' in key_name:
                     owner_mode, name = key_name.split(':', 1)
-                    lib_dir = Path(config.parameters_dir) if owner_mode == mode else config.resolved_companion_parameters()
+                    if owner_mode == mode:
+                        lib_dir = Path(config.parameters_dir)
+                    elif owner_mode == 'mixed':
+                        lib_dir = config.resolved_mixed_parameters()
+                    else:
+                        lib_dir = config.resolved_companion_parameters()
                     if lib_dir is None or _sha(lib_dir / (name + '.lib')) != digest:
                         raise WorkflowError('A baseline companion residue library changed')
                 else:
@@ -1520,6 +1603,7 @@ def run(config: WorkflowConfig):
         _used_templates(
             _inspect(structure, config), config.parameters_dir,
             mode=mode, companion_dir=config.resolved_companion_parameters(),
+            mixed_dir=config.resolved_mixed_parameters(),
         )
         for label, target in plan:
             target_step = 0 if label == '0' else target - initial_count
@@ -1590,6 +1674,7 @@ class MixConfig:
     anionize_percent: str | float | int
     cationize_parameters_dir: Path
     anionize_parameters_dir: Path
+    mixed_parameters_dir: Path | None = None
     order: str = 'alternate'
     start_with: str = 'cationize'
     apbs: APBSConfig | None = None
@@ -1702,13 +1787,27 @@ def _write_mix_site_order(root: Path, committed: dict):
     tmp.replace(path)
 
 
+def _resolve_mix_bivalent_policy(config: MixConfig):
+    """Enable mixed bivalent templates (ASM/GLM/LYM) whenever parameters/mixed/ is available."""
+    from .resources import mixed_parameters
+    mixed_dir = (
+        Path(config.mixed_parameters_dir).resolve()
+        if config.mixed_parameters_dir is not None
+        else mixed_parameters(config.cationize_parameters_dir)
+    )
+    has_mixed = mixed_dir is not None and (mixed_dir / 'manifest.json').is_file()
+    return (mixed_dir if has_mixed else None), has_mixed, (not has_mixed)
+
+
 def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label: str, common: dict):
     cat_params = Path(config.cationize_parameters_dir).resolve()
     ani_params = Path(config.anionize_parameters_dir).resolve()
+    mixed_params, allow_mixed, exclude_bivalent = _resolve_mix_bivalent_policy(config)
     cat_cfg = WorkflowConfig(
         output_dir=root,
         parameters_dir=cat_params,
         companion_parameters_dir=ani_params,
+        mixed_parameters_dir=mixed_params,
         mode='cationize',
         apbs=config.apbs,
         probe_radius_A=config.cationize_probe_radius_A,
@@ -1718,13 +1817,15 @@ def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label:
         percentages=(cat_label,),
         solver=config.solver,
         site_order_path=config.cationize_site_order_path,
-        exclude_bivalent_termini=True,
+        exclude_bivalent_termini=exclude_bivalent,
+        allow_mixed_templates=allow_mixed,
         **{**common, 'relaxed_ranking': True},
     )
     ani_cfg = WorkflowConfig(
         output_dir=root,
         parameters_dir=ani_params,
         companion_parameters_dir=cat_params,
+        mixed_parameters_dir=mixed_params,
         mode='anionize',
         apbs=None,
         probe_radius_A=config.anionize_probe_radius_A,
@@ -1734,7 +1835,8 @@ def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label:
         percentages=(ani_label,),
         solver='coulomb',
         site_order_path=config.anionize_site_order_path,
-        exclude_bivalent_termini=True,
+        exclude_bivalent_termini=exclude_bivalent,
+        allow_mixed_templates=allow_mixed,
         **{**common, 'relaxed_ranking': True},
     )
     # Validate inputs on both configs (without colliding on root/RUN.json)
@@ -1767,15 +1869,17 @@ def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label:
         (root / 'residue_templates').mkdir(exist_ok=True)
         export_residue_library(cat_params, root / 'residue_templates' / 'cationize', mode='cationize')
         export_residue_library(ani_params, root / 'residue_templates' / 'anionize', mode='anionize')
+        if mixed_params is not None:
+            export_residue_library(mixed_params, root / 'residue_templates' / 'mixed', mode='mixed')
 
         if not (baseline / 'STEP_COMPLETE.json').is_file():
             structure, system = _initial_structure(cat_cfg, pdb_report=pdb_report)
             cat_info = _inspect(structure, cat_cfg)
             ani_info = _inspect(structure, ani_cfg)
-            excluded_bivalent = _bivalent_summary(cat_info)
+            excluded_bivalent = _bivalent_summary(cat_info) if exclude_bivalent else []
             if excluded_bivalent:
                 LOG.info(
-                    'Mixed mode: excluding %d bivalent terminal residue(s) (%s) so cationize and anionize site pools stay disjoint',
+                    'Mixed mode: excluding %d bivalent terminal residue(s) (%s) because mixed bivalent library is absent',
                     len(excluded_bivalent),
                     ', '.join(f"{r['chain']}:{r['residue'] or r['residue_ordinal']}({r['residue_name']})" for r in excluded_bivalent),
                 )
@@ -1980,12 +2084,14 @@ def run_mix(config: MixConfig):
     root = Path(config.output_dir).resolve()
     if root.is_symlink():
         raise WorkflowError('Output directories must not be symlinks')
+    mixed_params, allow_mixed, exclude_bivalent = _resolve_mix_bivalent_policy(config)
     mix_signature = dict(
-        schema_version=2,
+        schema_version=3,
         mode='mixed',
         order=config.order,
         start_with=start_with if config.order == 'alternate' else None,
-        exclude_bivalent_termini=True,
+        allow_mixed_templates=allow_mixed,
+        exclude_bivalent_termini=exclude_bivalent,
         cationize_percent=cat_label,
         anionize_percent=ani_label,
         force_field=config.force_field,
@@ -2053,11 +2159,12 @@ def run_mix(config: MixConfig):
     stage1_dir = internal / f'stage1_{first_mode}'
     stage2_dir = internal / f'stage2_{second_mode}'
 
-    LOG.info('Mixed stage 1/2: %s to %s%% (bivalent terminal residues excluded)', first_mode, pct_by_mode[first_mode])
+    LOG.info('Mixed stage 1/2: %s to %s%%', first_mode, pct_by_mode[first_mode])
     stage1_cfg = WorkflowConfig(
         output_dir=stage1_dir,
         parameters_dir=params_by_mode[first_mode],
         companion_parameters_dir=params_by_mode[second_mode],
+        mixed_parameters_dir=mixed_params,
         mode=first_mode,
         apbs=config.apbs if first_mode == 'cationize' else None,
         probe_radius_A=probe_by_mode[first_mode],
@@ -2067,7 +2174,8 @@ def run_mix(config: MixConfig):
         percentages=(pct_by_mode[first_mode],),
         solver=config.solver if first_mode == 'cationize' else 'coulomb',
         site_order_path=order_by_mode[first_mode],
-        exclude_bivalent_termini=True,
+        exclude_bivalent_termini=exclude_bivalent,
+        allow_mixed_templates=allow_mixed,
         **common,
     )
     stage1_res = run(stage1_cfg)
@@ -2079,6 +2187,7 @@ def run_mix(config: MixConfig):
         output_dir=stage2_dir,
         parameters_dir=params_by_mode[second_mode],
         companion_parameters_dir=params_by_mode[first_mode],
+        mixed_parameters_dir=mixed_params,
         mode=second_mode,
         apbs=config.apbs if second_mode == 'cationize' else None,
         probe_radius_A=probe_by_mode[second_mode],
@@ -2088,7 +2197,8 @@ def run_mix(config: MixConfig):
         percentages=(pct_by_mode[second_mode],),
         solver=config.solver if second_mode == 'cationize' else 'coulomb',
         site_order_path=order_by_mode[second_mode],
-        exclude_bivalent_termini=True,
+        exclude_bivalent_termini=exclude_bivalent,
+        allow_mixed_templates=allow_mixed,
         **common,
     )
     stage2_res = run(stage2_cfg)
@@ -2097,6 +2207,8 @@ def run_mix(config: MixConfig):
     (root / 'residue_templates').mkdir(exist_ok=True)
     export_residue_library(params_by_mode['cationize'], root / 'residue_templates' / 'cationize', mode='cationize')
     export_residue_library(params_by_mode['anionize'], root / 'residue_templates' / 'anionize', mode='anionize')
+    if mixed_params is not None:
+        export_residue_library(mixed_params, root / 'residue_templates' / 'mixed', mode='mixed')
 
     baseline_stage = json.loads((stage1_dir / '0' / 'STAGE_COMPLETE.json').read_text())
     stage1_stage = json.loads((stage1_target_dir / 'STAGE_COMPLETE.json').read_text())
@@ -2108,7 +2220,10 @@ def run_mix(config: MixConfig):
     stage2_ckpt = stage2_dir / stage2_stage['source_checkpoint']
 
     baseline_struct, _, _ = _read_checkpoint(baseline_ckpt, mode=first_mode)
-    excluded_bivalent = _bivalent_summary(inspect_structure(baseline_struct, mode=first_mode, exclude_bivalent_termini=True))
+    excluded_bivalent = (
+        _bivalent_summary(inspect_structure(baseline_struct, mode=first_mode, exclude_bivalent_termini=True))
+        if exclude_bivalent else []
+    )
 
     short = {'cationize': 'cat', 'anionize': 'ani'}
     stage1_label = f'{short[first_mode]}{pct_by_mode[first_mode]}'

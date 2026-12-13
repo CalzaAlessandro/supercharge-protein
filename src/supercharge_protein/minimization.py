@@ -79,14 +79,14 @@ def parse_amber_minimum(text,tolerance):
 def minimize(structure,folder,*,force_field='ff14SB',engine='openmm',executable=None,
              directory=None,reference_positions=None,restraint_kcal_A2=10.,
              tolerance_kcal_A=.1,max_iterations=20000,platform='CPU',threads=1,names=None,
-             restraint_indices=None,mode=None,extra_folder=None):
+             restraint_indices=None,mode=None,extra_folder=None,mixed_folder=None):
     from .modes import infer_mode_from_library
     from .parameter_assignment import parameterize
     from .topology import inspect_structure
     resolved_mode=infer_mode_from_library(folder) if mode is None else mode
     if engine=='openmm':
         from openmm import Context,VerletIntegrator,CustomExternalForce,LocalEnergyMinimizer,Platform,unit
-        typed,system=parameterize(structure,folder,force_field=force_field,implicit=True,names=names,mode=resolved_mode,extra_folder=extra_folder)
+        typed,system=parameterize(structure,folder,force_field=force_field,implicit=True,names=names,mode=resolved_mode,extra_folder=extra_folder,mixed_folder=mixed_folder)
         info=inspect_structure(typed,mode=resolved_mode)
         indices=tuple(sorted(set(int(i) for i in (info.protected_atoms if restraint_indices is None else restraint_indices))))
         if not indices or indices[0]<0 or indices[-1]>=len(info.atoms):raise ValueError('Invalid restraint indices')
@@ -174,7 +174,7 @@ def minimize(structure,folder,*,force_field='ff14SB',engine='openmm',executable=
             raise RuntimeError(f'OpenMM minimization did not converge: RMS force {rms:.6g}')
         typed.coordinates=xyz
         # Never attach GB/restraint forces to a structure used by export code.
-        typed,_=parameterize(typed,folder,force_field=force_field,names=names,mode=resolved_mode,extra_folder=extra_folder)
+        typed,_=parameterize(typed,folder,force_field=force_field,names=names,mode=resolved_mode,extra_folder=extra_folder,mixed_folder=mixed_folder)
         record=dict(backend='OpenMM GBn2',force_field=force_field,implicit_salt_M=0.,platform=platform,threads=threads if platform=='CPU' else None,
             restraint_kcal_mol_A2=restraint_kcal_A2,restraint_atom_count=len(indices),RMS_force_kcal_mol_A=rms,
             target_RMS_force=tolerance_kcal_A,potential_energy_kJ_mol=energy)
@@ -187,7 +187,7 @@ def minimize(structure,folder,*,force_field='ff14SB',engine='openmm',executable=
     binary=amber_executable(engine,executable)
     if directory is None:raise ValueError('Amber minimization needs its own output directory')
     out=Path(directory);out.mkdir(parents=True,exist_ok=False)
-    typed,_=parameterize(structure,folder,force_field=force_field,names=names,mode=resolved_mode,extra_folder=extra_folder)
+    typed,_=parameterize(structure,folder,force_field=force_field,names=names,mode=resolved_mode,extra_folder=extra_folder,mixed_folder=mixed_folder)
     info=inspect_structure(typed,mode=resolved_mode)
     indices=tuple(sorted(set(int(i) for i in (info.protected_atoms if restraint_indices is None else restraint_indices))))
     if not indices or indices[0]<0 or indices[-1]>=len(info.atoms):raise ValueError('Invalid restraint indices')
@@ -221,7 +221,7 @@ def minimize(structure,folder,*,force_field='ff14SB',engine='openmm',executable=
     xyz=np.asarray(parmed.load_file(str(out/'protein.parm7'),xyz=str(out/'min.rst7')).coordinates)
     if xyz.shape!=info.coordinates.shape or not np.isfinite(xyz).all():raise RuntimeError('Invalid Amber minimum coordinates')
     typed.coordinates=xyz
-    typed,_=parameterize(typed,folder,force_field=force_field,names=names,mode=resolved_mode,extra_folder=extra_folder)
+    typed,_=parameterize(typed,folder,force_field=force_field,names=names,mode=resolved_mode,extra_folder=extra_folder,mixed_folder=mixed_folder)
     record.update(backend='Amber GBn2',force_field=force_field,implicit_salt_M=0.,executable=binary,
         executable_sha256=hashlib.sha256(Path(binary).read_bytes()).hexdigest(),threads=1,
         restraint_atoms=list(indices),restraint_kcal_mol_A2=restraint_kcal_A2,

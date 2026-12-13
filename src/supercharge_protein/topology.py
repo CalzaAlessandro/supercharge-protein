@@ -311,6 +311,7 @@ def inspect_structure(
     provenance: Mapping | None = None,
     mode: str = 'cationize',
     exclude_bivalent_termini: bool = False,
+    allow_mixed_templates: bool = False,
 ) -> ProteinTopology:
     """Validate a protein-only topology and enumerate remaining modifiable sites."""
     resolved_mode = normalize_mode(mode)
@@ -384,7 +385,11 @@ def inspect_structure(
         source_mode = row['source_mode']
         if row['source_spec'] and row['source_spec']['context'] != context:
             raise UnsupportedTopology(f'Modified state context contradicts peptide bonds at residue ordinal {ordinal}')
-        if 'OXT' in native and (context != 'c_terminal' or (source_mode == 'cationize' and 'terminal' in groups)):
+        if 'OXT' in native and (
+            context != 'c_terminal'
+            or (source_mode == 'cationize' and 'terminal' in groups)
+            or (source_mode == 'mixed' and row['source_spec'].get('terminal_mode') == 'cationize')
+        ):
             raise UnsupportedTopology(f'Unexpected unmodified terminal oxygen at residue ordinal {ordinal}')
         backbone = {native[name] for name in _BACKBONE if name in native}
         protected.update(backbone)
@@ -400,11 +405,21 @@ def inspect_structure(
             source_spec=row['source_spec'], source_mode=source_mode,
         )
         states.append(state)
-        # Residues already modified by the opposite chemistry are locked against cross-modification
-        # (no doubly modified cross-chemistry QM template exists, and newly introduced tails do not cross-react).
-        if source_mode is not None and source_mode != resolved_mode:
+        # Doubly modified mixed bivalent residues (ASM, GLM, LYM) have both groups complete.
+        if source_mode == 'mixed':
             continue
         if exclude_bivalent_termini and is_bivalent_terminal(state.parent, context):
+            continue
+        # Residues already modified by the opposite chemistry can transition to a mixed bivalent
+        # template (ASX/ASZ -> ASM, GLX/GLZ -> GLM, LYT/LSC -> LYM) when allow_mixed_templates=True;
+        # otherwise they stay locked against cross-modification.
+        cross_bivalent = (
+            source_mode is not None
+            and source_mode != resolved_mode
+            and allow_mixed_templates
+            and is_bivalent_terminal(state.parent, context)
+        )
+        if source_mode is not None and source_mode != resolved_mode and not cross_bivalent:
             continue
         if resolved_mode == 'cationize':
             remaining = []
@@ -418,7 +433,11 @@ def inspect_structure(
             if context == 'c_terminal' and 'terminal' not in groups:
                 remaining.append(('terminal', _oxygen_pair(native, graph, 'C', ('O', 'OXT'), ordinal, atoms)))
             for group, oxygen_indices in remaining:
-                target = catalog.resolve(state.parent, context, groups | {group}, mode=resolved_mode)
+                target = (
+                    catalog.resolve_mixed(state.parent, context)
+                    if cross_bivalent
+                    else catalog.resolve(state.parent, context, groups | {group}, mode=resolved_mode)
+                )
                 identity = f'r{ordinal}:chain={quote(chain_id, safe="")}:pdb={quote(original or "unknown", safe="")}:group={group}'
                 candidates.append(Candidate(identity, ordinal, group, target, oxygen_indices=oxygen_indices))
         else:
@@ -430,7 +449,11 @@ def inspect_structure(
                 remaining.append(('terminal', _amine_frame(native, graph, atoms, ordinal, 'N', 'CA', 'C',
                                                            extra_heavy=('CD',) if proline else ())))
             for group, frame in remaining:
-                target = catalog.resolve(state.parent, context, groups | {group}, mode=resolved_mode)
+                target = (
+                    catalog.resolve_mixed(state.parent, context)
+                    if cross_bivalent
+                    else catalog.resolve(state.parent, context, groups | {group}, mode=resolved_mode)
+                )
                 identity = f'r{ordinal}:chain={quote(chain_id, safe="")}:pdb={quote(original or "unknown", safe="")}:group={group}'
                 candidates.append(Candidate(identity, ordinal, group, target, frame_indices=frame))
     atom_info = tuple(AtomInfo(index, str(atom.name), residue_indices[id(atom.residue)] + 1,

@@ -11,7 +11,7 @@ def command(args,folder,log):
 
 def mk_coordinates(text,natoms):
  rows=[]
- for m in re.finditer(r'Atomic Center\s+(\d+) is at\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)',text):
+ for m in re.finditer(r'Atomic Center\s+(\d+) is at\s*([+-]?\d+\.\d+)\s*([+-]?\d+\.\d+)\s*([+-]?\d+\.\d+)',text):
   if int(m[1])==1:rows=[]
   if int(m[1])!=len(rows)+1:raise ValueError('Invalid MK atom order')
   rows.append([float(m[i]) for i in (2,3,4)])
