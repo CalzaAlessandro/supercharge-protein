@@ -44,7 +44,7 @@ def force_field_status(name):
         **spec,
         available=exists,
         parameter_family='Amber protein + fixed custom RESP charges + JC/ZC torsion frcmod',
-        validation_scope='ff14SB/ff19SB/ff99SBildn capped-model and Amber 25 tleap checks across all 60 templates',
+        validation_scope='ff14SB/ff19SB/ff99SBildn capped-model and Amber 25 tleap checks across all 63 templates',
     )
 
 
@@ -55,16 +55,20 @@ def _parsed_native_xml(path_str, mtime_ns, size):
 
 
 def _element_for_mass(mass):
-    nearest = min(((1.008, 'H'), (12.01, 'C'), (14.01, 'N'), (16.00, 'O'), (32.06, 'S')),
-                  key=lambda item: abs(item[0] - mass))
-    if abs(nearest[0] - mass) > 1.0:
+    table = (
+        (1.008, 'H'), (12.01, 'C'), (14.01, 'N'), (16.00, 'O'),
+        (19.00, 'F'), (30.97, 'P'), (32.06, 'S'), (35.45, 'Cl'),
+        (79.90, 'Br'), (126.90, 'I'),
+    )
+    nearest = min(table, key=lambda item: abs(item[0] - mass))
+    if abs(nearest[0] - mass) > 1.5:
         raise ValueError(f'Unsupported custom atom type mass in frcmod: {mass}')
     return nearest[1]
 
 
 def _parse_frcmod(path):
-    """Parse MASS, BOND, ANGLE, DIHE, and NONB sections from an Amber frcmod file."""
-    sections = {'MASS': [], 'BOND': [], 'ANGLE': [], 'DIHE': [], 'NONB': []}
+    """Parse MASS, BOND, ANGLE, DIHE, IMPROPER, and NONB sections from an Amber frcmod file."""
+    sections = {'MASS': [], 'BOND': [], 'ANGLE': [], 'DIHE': [], 'IMPROPER': [], 'NONB': []}
     current = None
     lines = Path(path).read_text(encoding='utf-8').splitlines()
     for line in lines[1:]:
@@ -97,6 +101,17 @@ def _parse_frcmod(path):
                     (m.group(1).strip(), m.group(2).strip(), m.group(3).strip(), m.group(4).strip()),
                     int(m.group(5)), float(m.group(6)), float(m.group(7)), float(m.group(8)),
                 ))
+        elif current == 'IMPROPER':
+            m = re.match(
+                r'^([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})'
+                r'\s+([\d.+-]+)\s+([\d.+-]+)\s+([\d.+-]+)',
+                line,
+            )
+            if m:
+                sections['IMPROPER'].append((
+                    (m.group(1).strip(), m.group(2).strip(), m.group(3).strip(), m.group(4).strip()),
+                    float(m.group(5)), float(m.group(6)), float(m.group(7)),
+                ))
         elif current == 'NONB':
             parts = line.split()
             sections['NONB'].append((parts[0], float(parts[1]), float(parts[2])))
@@ -105,7 +120,7 @@ def _parse_frcmod(path):
 
 def load_frcmod_bundle(folder):
     """Merge any bundled *.frcmod files in ``folder``."""
-    merged = {'MASS': [], 'BOND': [], 'ANGLE': [], 'DIHE': [], 'NONB': []}
+    merged = {'MASS': [], 'BOND': [], 'ANGLE': [], 'DIHE': [], 'IMPROPER': [], 'NONB': []}
     for path in sorted(Path(folder).glob('*.frcmod')):
         parsed = _parse_frcmod(path)
         for key in merged:
@@ -150,7 +165,7 @@ def append_frcmod_xml(root, bundle, native, *, include_nonbonded=True):
             E.SubElement(angles_el, 'Angle', class1=cls(a), class2=cls(b), class3=cls(c),
                          angle=f'{math.radians(deg):.10f}', k=f'{k_amber * 8.368:.6f}')
 
-    if bundle['DIHE']:
+    if bundle['DIHE'] or bundle.get('IMPROPER'):
         dihe_el = root.find('PeriodicTorsionForce')
         if dihe_el is None:
             dihe_el = E.SubElement(root, 'PeriodicTorsionForce', ordering='amber')
@@ -164,6 +179,15 @@ def append_frcmod_xml(root, bundle, native, *, include_nonbonded=True):
                 attrs[f'phase{idx}'] = f'{phase_rad:.10f}'
                 attrs[f'k{idx}'] = f'{k_kj:.10f}'
             E.SubElement(dihe_el, 'Proper', **attrs)
+        for (a, b, c, d), pk, phase_deg, pn in bundle.get('IMPROPER', ()):
+            # Amber IMPROPER places the central atom at position 3 (c); OpenMM places it at class1.
+            E.SubElement(
+                dihe_el, 'Improper',
+                class1=cls(c), class2=cls(a), class3=cls(b), class4=cls(d),
+                periodicity1=str(abs(int(round(pn)))),
+                phase1=f'{math.radians(phase_deg):.10f}',
+                k1=f'{pk * 4.184:.10f}',
+            )
 
     if bundle['NONB']:
         nb_native = native.find('NonbondedForce')
@@ -209,7 +233,7 @@ def custom_xml(folder, force_field, names=None, *, data_dir=None, mode=None, ext
     per_residue_charge = any(a.tag == 'UseAttributeFromResidue' and a.get('name') == 'charge' for a in nb)
     root = E.Element('ForceField')
     custom_types = E.SubElement(root, 'AtomTypes')
-    bundle = {'MASS': [], 'BOND': [], 'ANGLE': [], 'DIHE': [], 'NONB': []}
+    bundle = {'MASS': [], 'BOND': [], 'ANGLE': [], 'DIHE': [], 'IMPROPER': [], 'NONB': []}
     seen_folders = set()
     for path in folders.values():
         resolved_path = path.resolve()
@@ -231,7 +255,7 @@ def custom_xml(folder, force_field, names=None, *, data_dir=None, mode=None, ext
 
     def basic_type(amber_type, atomic_number):
         aliases = {'2C': 'CT', '3C': 'CT', 'CX': 'CT', 'C8': 'CT', 'CO': 'C'}
-        symbols = {1: 'H', 6: 'C', 7: 'N', 8: 'O', 16: 'S'}
+        symbols = {1: 'H', 6: 'C', 7: 'N', 8: 'O', 9: 'F', 15: 'P', 16: 'S', 17: 'Cl', 35: 'Br', 53: 'I'}
         for wanted in (amber_type, aliases.get(amber_type, amber_type)):
             matches = [name for name, row in types.items()
                        if normalized(row.get('class', '')) == wanted

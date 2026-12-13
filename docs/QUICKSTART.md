@@ -1,27 +1,32 @@
 # Quickstart
 
-Run both progressive **cationization** (`Asp–Glu–Leu` reference peptide, 3
-carboxyls) and **anionization** (`Lys–Gly–Lys` reference peptide, 3 amines) in
-a single command:
+This guide walks through a fast verification on bundled peptides, a full native
+protein workflow (`fetch` → `prepare` → `cationize` / `anionize` / `mix`), and
+portable TOML configuration files.
+
+## 1. Two-minute peptide smoke test
+
+Run both progressive **cationization** (`Asp–Glu–Leu`, 3 carboxyls) and
+**anionization** (`Lys–Gly–Lys`, 3 amines) from the repository root:
 
 ```sh
 python examples/quickstart/run_quickstart.py --mode both --output-dir work/quickstart
 ```
 
-Or run each mode directly from the CLI:
+Or invoke each subcommand directly:
 
 ```sh
-# Cationization (Asp-Glu-Leu: 46 -> 79 atoms, formal charge -2 e -> +4 e)
+# Cationization (Asp–Glu–Leu: 46 → 79 atoms, formal charge −2 e → +4 e)
 supercharge-protein cationize \
-  --pdb examples/pdb_checks/cationize_peptide.pdb \
-  --output work/peptide_cationized \
-  --formats amber openmm gromacs
+  -i examples/pdb_checks/cationize_peptide.pdb \
+  -o work/peptide_cationized \
+  -f amber openmm gromacs
 
-# Anionization (Lys-Gly-Lys: 54 -> 81 atoms, formal charge +2 e -> -4 e)
+# Anionization (Lys–Gly–Lys: 54 → 81 atoms, formal charge +2 e → −4 e)
 supercharge-protein anionize \
-  --pdb examples/pdb_checks/anionize_peptide.pdb \
-  --output work/peptide_anionized \
-  --formats amber openmm gromacs
+  -i examples/pdb_checks/anionize_peptide.pdb \
+  -o work/peptide_anionized \
+  -f amber openmm gromacs
 ```
 
 Expected checkpoints:
@@ -34,7 +39,88 @@ Expected checkpoints:
 | `75/` | 2 | 68 atoms, `+2 e` | 72 atoms, `−2 e` |
 | `100/` | 3 | 79 atoms, `+4 e` | 81 atoms, `−4 e` |
 
-Every exported checkpoint contains `protein.pdb` plus `exports/` with OpenMM
-(`system.xml`, `state.json`), Amber (`system.parm7`, `system.rst7`,
-`protein.lib`, `parameters.frcmod`), and split GROMACS (`system.top`,
-`system.gro`, `forcefield.itp`, `protein.itp`).
+Every exported checkpoint contains `protein.pdb` plus `exports/` with Amber
+(`system.parm7`, `system.rst7`, `protein.lib`, `parameters.frcmod`,
+`rebuild.in`), OpenMM (`system.xml`, `state.json`), and split GROMACS
+(`system.top`, `system.gro`, `forcefield.itp`, `protein.itp`).
+
+## 2. Running on your own protein
+
+```sh
+# 1. Fetch a deposited PDB (and linked UniProt record when unique)
+supercharge-protein fetch --pdb 1AKI -o downloaded
+
+# 2. Keep clean protein-only coordinates (MODEL 1, altLoc A or blank)
+python3 -c '
+from pathlib import Path
+lines, in_m1 = [], True
+for line in Path("downloaded/1AKI.pdb").read_text().splitlines():
+    if line.startswith("MODEL "): in_m1 = line.split()[1] == "1"
+    elif line.startswith("ENDMDL"):
+        if in_m1: break
+    elif in_m1 and (line.startswith(("SSBOND", "TER", "END"))
+                    or (line.startswith("ATOM  ") and line[16] in (" ", "A"))):
+        lines.append(line[:16] + (" " if line.startswith("ATOM  ") else line[16:17]) + line[17:])
+Path("protein_only.pdb").write_text("\n".join(lines) + "\n")
+'
+
+# 3. Repair missing heavy atoms (PDBFixer), verify disulfides, assign His (PROPKA)
+supercharge-protein prepare protein_only.pdb \
+  --uniprot-record downloaded/uniprot.json \
+  -o prepared
+
+# 4a. Progressive cationization (0, 25, 50, 75, 100%)
+supercharge-protein cationize -i prepared/protein.pdb -o series_cat -f amber openmm gromacs
+
+# 4b. Progressive anionization (0, 25, 50, 75, 100%)
+supercharge-protein anionize -i prepared/protein.pdb -o series_ani -f amber openmm gromacs
+```
+
+For crystal structures headed into molecular docking, add
+`--restraint-atoms heavy` so all unmodified native heavy atoms stay anchored
+near crystal coordinates while hydrogens and grafted arms relax.
+
+## 3. Mixed supercharging (`mix`)
+
+Combine carboxyl amidation and amine succinylation in one run:
+
+```sh
+# Default: proportional alternation starting from cationize (unperturbed native electrostatics)
+supercharge-protein mix -i prepared/protein.pdb -o mixed_alt \
+  --cationize 25 --anionize 25 --order alternate --start-with cationize \
+  -f amber openmm gromacs
+
+# Or start alternation from anionize:
+supercharge-protein mix -i prepared/protein.pdb -o mixed_alt_ani \
+  --cationize 25 --anionize 25 --order alternate --start-with anionize
+
+# Sequential orders (apply one chemistry first, then the other):
+supercharge-protein mix -i prepared/protein.pdb -o mixed_cat_first \
+  --cationize 50 --anionize 25 --order cationize-first
+```
+
+In `--order alternate`, the final checkpoint lives under
+`mixed_alt/alt_cat25_ani25/` alongside `MIX_SITE_ORDER.csv` and
+`MIX_COMPLETE.json`. In sequential orders (`cationize-first` or
+`anionize-first`), `stage1/` holds the intermediate state and `stage2/` holds
+the final state. Both chemistries also handle bivalent terminal residues
+automatically (`ASM`, `GLM`, `LYM`). See [METHODS_AND_CAVEATS.md](METHODS_AND_CAVEATS.md)
+for the physical caveats of mixed supercharging.
+
+## 4. Portable TOML configs
+
+Every run writes `OUTPUT/run.toml` automatically. You can also scaffold an
+annotated template for any mode, edit it, and override individual flags on the
+command line:
+
+```sh
+supercharge-protein cationize --init-config run_cat.toml
+supercharge-protein anionize  --init-config run_ani.toml
+supercharge-protein mix       --init-config run_mix.toml
+
+supercharge-protein mix -c run_mix.toml --start-with anionize -o mixed_alt_ani
+```
+
+See [examples/HSA/README.md](../examples/HSA/README.md) for ready-to-run
+585-residue HSA templates (`run_cationize.toml`, `run_anionize.toml`,
+`run_mix.toml`).

@@ -1,15 +1,16 @@
 # Containers (Docker & Apptainer / Singularity HPC)
 
-`supercharge-protein` ships reproducible container definitions so you can run
-both **cationization** and **anionization** with zero compiler setup and zero
-`PYTHONPATH` / HPC module conflicts.
+`supercharge-protein` ships reproducible container definitions for running
+**cationization**, **anionization**, and **mixed supercharging** with no
+compiler setup and no host `PYTHONPATH` or HPC module conflicts.
 
 ## 1. Docker (workstations & cloud)
 
-The multi-target [`Dockerfile`](../Dockerfile) provides two targets:
+The multi-target [`Dockerfile`](../Dockerfile) defines two targets:
 
-- `core`: OpenMM, PDBFixer, PROPKA, ParmEd, and all 60 bundled RESP templates
-  (32 cationization + 28 anionization).
+- `core`: OpenMM, PDBFixer, PROPKA, ParmEd, and all **63** bundled RESP
+  templates (`32` cationization + `28` anionization + `3` mixed bivalent
+  terminal states `ASM`/`GLM`/`LYM` with `JC` and `ZC` torsion parameters).
 - `full`: everything in `core`, plus **APBS**, **AmberTools** (`sander`,
   `pbsa`, `tleap`), and **RDKit**.
 
@@ -29,54 +30,65 @@ docker build --target full --build-arg CUDA_VERSION=12.6 -t supercharge-protein:
 Mount your working directory to `/work`:
 
 ```sh
-# Verify environment and libraries
+# Verify environment, GPUs, and all 63 templates
 docker run --rm supercharge-protein:full doctor
 
-# Cationize a prepared PDB (CPU or APBS/PBSA)
+# Cationize a prepared PDB using APBS ranking
 docker run --rm -v "$PWD:/work" supercharge-protein:full \
-  cationize --pdb prepared/protein.pdb --output hsa_cat --solver apbs --formats amber openmm gromacs
+  cationize -i prepared/protein.pdb -o hsa_cat --solver apbs -f amber openmm gromacs
 
 # Anionize a prepared PDB on an NVIDIA GPU
 docker run --rm --gpus all -v "$PWD:/work" supercharge-protein:cuda \
-  anionize --pdb prepared/protein.pdb --output hsa_ani --formats amber openmm gromacs
+  anionize -i prepared/protein.pdb -o hsa_ani -f amber openmm gromacs
+
+# Mixed supercharging (25% cationized + 25% anionized, alternating from cationize)
+docker run --rm --gpus all -v "$PWD:/work" supercharge-protein:cuda \
+  mix -i prepared/protein.pdb -o hsa_mix \
+  --cationize 25 --anionize 25 --order alternate --start-with cationize \
+  -f amber openmm gromacs
 ```
 
-## 2. Apptainer / Singularity (HPC clusters — single `.sif` bundle)
+## 2. Apptainer / Singularity (HPC clusters — single `.sif` image)
 
 [`apptainer.def`](../apptainer.def) builds a single portable `.sif` image
 containing `supercharge-protein`, `cationize-protein`, `anionize-protein`,
-OpenMM, PDBFixer, PROPKA, ParmEd, APBS, AmberTools, and RDKit, with
-`PYTHONPATH` automatically cleared inside the container so cluster Amber/Python
-modules never shadow ParmEd.
+OpenMM, PDBFixer, PROPKA, ParmEd, APBS, AmberTools, RDKit, and all 63 templates.
+`PYTHONPATH` is cleared inside the container so cluster Amber or Python modules
+cannot shadow ParmEd or OpenMM.
 
 ### Build the `.sif` image
 
-On a machine with Apptainer (with `--fakeroot` or root) from the repository root:
+From the repository root on a machine with Apptainer (`--fakeroot` or root):
 
 ```sh
 apptainer build --fakeroot supercharge-protein.sif apptainer.def
 ```
 
-Alternatively, build the Docker image locally (or push to a registry such as
-`ghcr.io`) and convert it directly on the cluster without root privileges:
+Alternatively, pull a pushed Docker image directly on the cluster without root
+privileges:
 
 ```sh
-apptainer pull supercharge-protein.sif docker://ghcr.io/calzaalessandro/supercharge-protein:full
+apptainer pull supercharge-protein.sif docker://ghcr.io/<owner>/supercharge-protein:full
 ```
 
-### Run on an HPC cluster (Slurm)
+### Run on an HPC cluster
 
 ```sh
-# CPU run
+# CPU verification and APBS cationization
 apptainer run supercharge-protein.sif doctor
 apptainer run supercharge-protein.sif cationize \
-  --pdb prepared/protein.pdb --output hsa_cat --solver apbs --formats amber
+  -i prepared/protein.pdb -o hsa_cat --solver apbs -f amber
 
 # NVIDIA GPU run (--nv binds the host CUDA driver cleanly)
 apptainer run --nv supercharge-protein.sif anionize \
-  --pdb prepared/protein.pdb --output hsa_ani --platform CUDA --formats amber
+  -i prepared/protein.pdb -o hsa_ani --platform CUDA -j 1 -f amber openmm gromacs
 
-# Drop-in legacy aliases work inside the container via exec:
+# Mixed run on GPU
+apptainer run --nv supercharge-protein.sif mix \
+  -i prepared/protein.pdb -o hsa_mix --cationize 25 --anionize 25 \
+  --platform CUDA -j 1 -f amber
+
+# Legacy drop-in aliases work via exec
 apptainer exec --nv supercharge-protein.sif cationize-protein --help
 apptainer exec --nv supercharge-protein.sif anionize-protein --help
 ```
@@ -91,9 +103,11 @@ apptainer exec --nv supercharge-protein.sif anionize-protein --help
 #SBATCH --mem=16G
 #SBATCH --time=02:00:00
 
-apptainer run --nv /path/to/supercharge-protein.sif anionize \
-  --pdb prepared/protein.pdb \
-  --output hsa_anionized \
-  --formats amber openmm gromacs \
-  --platform CUDA --threads 1
+apptainer run --nv /path/to/supercharge-protein.sif mix \
+  -i prepared/protein.pdb \
+  -o hsa_mix_25_25 \
+  --cationize 25 --anionize 25 \
+  --order alternate --start-with cationize \
+  -f amber openmm gromacs \
+  --platform CUDA -j 1
 ```

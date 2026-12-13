@@ -1,9 +1,26 @@
-"""Complete, explicit chemical-state catalogs for cationization and anionization."""
+"""Complete, explicit chemical-state catalogs for cationization, anionization, and custom chemistries."""
 from __future__ import annotations
+
+from contextlib import contextmanager
+from contextvars import ContextVar
+import json
+from pathlib import Path
 
 from .modes import normalize_mode
 
+CANONICAL_PARENTS = frozenset({
+    'ALA', 'ARG', 'ASN', 'ASP', 'CYS', 'CYX', 'CYM', 'GLN', 'GLU', 'GLY',
+    'HID', 'HIE', 'HIP', 'ILE', 'LEU', 'LYS', 'MET', 'PHE', 'PRO', 'SER',
+    'THR', 'TRP', 'TYR', 'VAL',
+})
+
 SIDE_CHARGE = {'ARG': 1, 'LYS': 1, 'HIP': 1, 'ASP': -1, 'GLU': -1, 'CYM': -1}
+_ACCEPTED_STATUSES = frozenset({
+    'validated',
+    'reused_validated_HSA_template',
+    'RESP_capped_Amber_and_OpenMM_validated',
+})
+_ACTIVE_OVERRIDES: ContextVar[dict[str, dict] | None] = ContextVar('supercharge_catalog_overrides', default=None)
 
 # Cationization: fixed-ammonium carboxyl amidation (-COO- -> -C(=O)-NH-CH2-CH2-NH3+, +2 e per site)
 CATIONIZE_TERMINALS = {
@@ -101,15 +118,109 @@ MIXED_TEMPLATES = [
 ]
 
 
+def _builtin_templates(mode: str = 'cationize'):
+    if (mode or '').strip().lower() == 'mixed':
+        return [dict(item, modified_groups=list(item['modified_groups'])) for item in MIXED_TEMPLATES]
+    resolved = normalize_mode(mode)
+    return _cationize_templates() if resolved == 'cationize' else _anionize_templates()
+
+
+def is_builtin_template(name: str, mode: str | None = None) -> bool:
+    modes = ('cationize', 'anionize', 'mixed') if mode is None else (
+        ('mixed',) if (mode or '').strip().lower() == 'mixed' else (normalize_mode(mode),)
+    )
+    return any(item['name'] == name for m in modes for item in _builtin_templates(m))
+
+
+def load_library_manifest(folder: str | Path, mode: str) -> dict:
+    """Read validated template metadata from a custom parameter directory's manifest.json."""
+    resolved_mode = 'mixed' if (mode or '').strip().lower() == 'mixed' else normalize_mode(mode)
+    path = Path(folder).resolve()
+    manifest_path = path / 'manifest.json'
+    if not manifest_path.is_file():
+        raise FileNotFoundError(f'Missing manifest.json in parameter library: {path}')
+    data = json.loads(manifest_path.read_text(encoding='utf-8'))
+    builtin_names = {item['name'] for item in _builtin_templates(resolved_mode)}
+    lib_custom = bool(data.get('custom_chemistry', False))
+    allow_partial_flag = bool(data.get('allow_partial', False))
+    rows = []
+    for row in data.get('templates', []):
+        status = row.get('status')
+        if status is not None and status not in _ACCEPTED_STATUSES:
+            continue
+        name = str(row.get('name', '')).strip()
+        if len(name) != 3 or not name.isalnum():
+            raise ValueError(f'Invalid custom residue template name in {manifest_path}: {name!r}')
+        parent = str(row.get('parent', '')).strip()
+        context = str(row.get('context', '')).strip()
+        groups = sorted(str(g).strip() for g in row.get('modified_groups', []))
+        if not parent or context not in {'internal', 'n_terminal', 'c_terminal'} or not groups:
+            raise ValueError(f'Incomplete template metadata for {name} in {manifest_path}')
+        entry = dict(row)
+        entry['name'] = name
+        entry['parent'] = parent
+        entry['context'] = context
+        entry['modified_groups'] = groups
+        entry.setdefault('source_unit', ('N' if context == 'n_terminal' else 'C' if context == 'c_terminal' else '') + parent)
+        entry.setdefault('reused_from', None)
+        entry.setdefault('disulfide', parent == 'CYX')
+        entry['custom_chemistry'] = bool(row.get('custom_chemistry', lib_custom or (name not in builtin_names)))
+        rows.append(entry)
+    if not rows:
+        raise ValueError(f'No validated templates found in {manifest_path}')
+    return dict(
+        mode=resolved_mode,
+        folder=path,
+        templates=rows,
+        allow_partial=allow_partial_flag,
+        custom_chemistry=lib_custom or any(r['custom_chemistry'] for r in rows),
+    )
+
+
+@contextmanager
+def use_parameter_libraries(
+    *,
+    cationize: str | Path | None = None,
+    anionize: str | Path | None = None,
+    mixed: str | Path | None = None,
+):
+    """Temporarily bind custom manifest-backed catalogs for one or more modes."""
+    current = dict(_ACTIVE_OVERRIDES.get() or {})
+    for mode_key, folder in (('cationize', cationize), ('anionize', anionize), ('mixed', mixed)):
+        if folder is not None:
+            path = Path(folder)
+            if (path / 'manifest.json').is_file():
+                current[mode_key] = load_library_manifest(path, mode_key)
+    token = _ACTIVE_OVERRIDES.set(current)
+    try:
+        yield current
+    finally:
+        _ACTIVE_OVERRIDES.reset(token)
+
+
+def allow_partial(mode: str = 'cationize') -> bool:
+    resolved = 'mixed' if (mode or '').strip().lower() == 'mixed' else normalize_mode(mode)
+    overrides = _ACTIVE_OVERRIDES.get() or {}
+    if resolved in overrides:
+        return bool(overrides[resolved].get('allow_partial', False))
+    return False
+
+
 def mixed_templates():
+    overrides = _ACTIVE_OVERRIDES.get() or {}
+    if 'mixed' in overrides:
+        return [dict(item, modified_groups=list(item['modified_groups'])) for item in overrides['mixed']['templates']]
     return [dict(item, modified_groups=list(item['modified_groups'])) for item in MIXED_TEMPLATES]
 
 
 def templates(mode: str = 'cationize'):
     if (mode or '').strip().lower() == 'mixed':
         return mixed_templates()
-    mode = normalize_mode(mode)
-    return _cationize_templates() if mode == 'cationize' else _anionize_templates()
+    resolved = normalize_mode(mode)
+    overrides = _ACTIVE_OVERRIDES.get() or {}
+    if resolved in overrides:
+        return [dict(item, modified_groups=list(item['modified_groups'])) for item in overrides[resolved]['templates']]
+    return _cationize_templates() if resolved == 'cationize' else _anionize_templates()
 
 
 def by_name(name: str, mode: str = 'cationize'):
@@ -124,6 +235,22 @@ def resolve(parent: str, context: str, groups, mode: str = 'cationize'):
     if len(matches) != 1:
         raise ValueError(f'Unsupported {mode} chemical state: {parent} / {context} / {sorted(groups)}')
     return matches[0]
+
+
+def resolve_optional(parent: str, context: str, groups, mode: str = 'cationize') -> dict | None:
+    """Return matching template spec, or None when absent in an allow_partial custom library."""
+    matches = [
+        item for item in templates(mode)
+        if (item['parent'], item['context'], set(item['modified_groups'])) == (parent, context, set(groups))
+    ]
+    if len(matches) == 1:
+        return matches[0]
+    if len(matches) == 0 and allow_partial(mode):
+        return None
+    raise ValueError(
+        f'Unsupported {mode} chemical state: {parent} / {context} / {sorted(groups)} '
+        '(add this template to manifest.json or set "allow_partial": true to skip unparameterized sites)'
+    )
 
 
 def resolve_mixed(parent: str, context: str):

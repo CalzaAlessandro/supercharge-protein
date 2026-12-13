@@ -102,7 +102,7 @@ def _numeric_atoms(atoms, attribute, name, *, nonnegative=False):
 
 
 def _initial_states(residues, atom_indices, mode):
-    supported_parents = {spec['parent'] for spec in catalog.templates(mode)} | set(_PARENT_ALIASES)
+    supported_parents = set(catalog.CANONICAL_PARENTS) | {spec['parent'] for spec in catalog.templates(mode)} | set(_PARENT_ALIASES)
     rows = []
     for ordinal, residue in enumerate(residues, 1):
         name = str(residue.name).strip()
@@ -436,8 +436,10 @@ def inspect_structure(
                 target = (
                     catalog.resolve_mixed(state.parent, context)
                     if cross_bivalent
-                    else catalog.resolve(state.parent, context, groups | {group}, mode=resolved_mode)
+                    else catalog.resolve_optional(state.parent, context, groups | {group}, mode=resolved_mode)
                 )
+                if target is None:
+                    continue
                 identity = f'r{ordinal}:chain={quote(chain_id, safe="")}:pdb={quote(original or "unknown", safe="")}:group={group}'
                 candidates.append(Candidate(identity, ordinal, group, target, oxygen_indices=oxygen_indices))
         else:
@@ -452,8 +454,10 @@ def inspect_structure(
                 target = (
                     catalog.resolve_mixed(state.parent, context)
                     if cross_bivalent
-                    else catalog.resolve(state.parent, context, groups | {group}, mode=resolved_mode)
+                    else catalog.resolve_optional(state.parent, context, groups | {group}, mode=resolved_mode)
                 )
+                if target is None:
+                    continue
                 identity = f'r{ordinal}:chain={quote(chain_id, safe="")}:pdb={quote(original or "unknown", safe="")}:group={group}'
                 candidates.append(Candidate(identity, ordinal, group, target, frame_indices=frame))
     atom_info = tuple(AtomInfo(index, str(atom.name), residue_indices[id(atom.residue)] + 1,

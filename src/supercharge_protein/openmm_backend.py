@@ -7,7 +7,7 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 import numpy as np
 
-from .catalog import by_name
+from .catalog import by_name, use_parameter_libraries
 from .modes import infer_mode_from_library
 from .off import read_units
 
@@ -29,7 +29,7 @@ def template_xml(folder, names=None, *, mode=None, extra_folder=None, mixed_fold
     if mixed_folder is not None:
         folders['mixed'] = Path(mixed_folder)
     root = ET.Element('ForceField')
-    bundle = {'MASS': [], 'BOND': [], 'ANGLE': [], 'DIHE': [], 'NONB': []}
+    bundle = {'MASS': [], 'BOND': [], 'ANGLE': [], 'DIHE': [], 'IMPROPER': [], 'NONB': []}
     seen_folders = set()
     for path in folders.values():
         resolved_path = path.resolve()
@@ -65,7 +65,7 @@ def template_xml(folder, names=None, *, mode=None, extra_folder=None, mixed_fold
                               charge=str(a['initial_template_charge_e']))
             for a, b in unit['bonds']:
                 ET.SubElement(r, 'Bond', atomName1=unit['atoms'][a]['name'], atomName2=unit['atoms'][b]['name'])
-            roles = LEGACY_ATOMS.get(name, {}) if owner_mode == 'cationize' else {}
+            roles = LEGACY_ATOMS.get(name, {}) if (owner_mode == 'cationize' and spec.get('reused_from')) else {}
             if spec['context'] != 'n_terminal':
                 ET.SubElement(r, 'ExternalBond', atomName=roles.get('N', 'N'))
             if spec['context'] != 'c_terminal':
@@ -86,7 +86,7 @@ def template_xml(folder, names=None, *, mode=None, extra_folder=None, mixed_fold
                           charge=str(a['initial_template_charge_e']))
         for a, b in unit['bonds']:
             ET.SubElement(r, 'Bond', atomName1=unit['atoms'][a]['name'], atomName2=unit['atoms'][b]['name'])
-        roles = LEGACY_ATOMS.get(name, {}) if resolved_mode == 'cationize' else {}
+        roles = LEGACY_ATOMS.get(name, {}) if (resolved_mode == 'cationize' and spec.get('reused_from')) else {}
         if spec['context'] != 'n_terminal':
             ET.SubElement(r, 'ExternalBond', atomName=roles.get('N', 'N'))
         if spec['context'] != 'c_terminal':
@@ -112,29 +112,31 @@ def parameterize(structure, folder, implicit=False, names=None, *, mode=None):
     from openmm.app import NoCutoff
     from openmm import unit
     resolved_mode = infer_mode_from_library(folder) if mode is None else mode
-    ff = forcefield(folder, implicit, names, mode=resolved_mode)
-    topology = structure.topology
-    # GBn2 uses the parent ARG name for guanidinium H radii. Keep explicit
-    # modified templates for matching while exposing parent names to GB rules.
-    renamed = {}
-    residue_templates = {}
-    if implicit:
-        for residue in topology.residues():
-            try:
-                spec = by_name(residue.name, mode=resolved_mode)
-            except StopIteration:
-                continue
-            renamed[residue] = residue.name
-            residue_templates[residue] = residue.name
-            residue.name = spec['parent']
-    try:
-        system = ff.createSystem(
-            topology, nonbondedMethod=NoCutoff, constraints=None,
-            rigidWater=False, removeCMMotion=False, residueTemplates=residue_templates,
-        )
-    finally:
-        for residue, name in renamed.items():
-            residue.name = name
+    kw = {resolved_mode: folder}
+    with use_parameter_libraries(**kw):
+        ff = forcefield(folder, implicit, names, mode=resolved_mode)
+        topology = structure.topology
+        # GBn2 uses the parent ARG name for guanidinium H radii. Keep explicit
+        # modified templates for matching while exposing parent names to GB rules.
+        renamed = {}
+        residue_templates = {}
+        if implicit:
+            for residue in topology.residues():
+                try:
+                    spec = by_name(residue.name, mode=resolved_mode)
+                except StopIteration:
+                    continue
+                renamed[residue] = residue.name
+                residue_templates[residue] = residue.name
+                residue.name = spec['parent']
+        try:
+            system = ff.createSystem(
+                topology, nonbondedMethod=NoCutoff, constraints=None,
+                rigidWater=False, removeCMMotion=False, residueTemplates=residue_templates,
+            )
+        finally:
+            for residue, name in renamed.items():
+                residue.name = name
     from .forcefields import check_bonded_coverage
     check_bonded_coverage(system, topology)
     typed = parmed.openmm.load_topology(topology, system, xyz=np.asarray(structure.coordinates) * unit.angstrom)

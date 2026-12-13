@@ -88,6 +88,9 @@ def infer_mode_from_library(library: str | Path | None, default: str = 'cationiz
     if manifest_path.is_file():
         try:
             data = json.loads(manifest_path.read_text(encoding='utf-8'))
+            declared = str(data.get('mode', '') or '').strip().lower()
+            if declared in SPECS:
+                return declared
             names = {row.get('name') for row in data.get('templates', [])}
             if 'LSU' in names or 'ALZ' in names or 'LSB' in names:
                 return 'anionize'

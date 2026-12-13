@@ -470,7 +470,7 @@ def _pdb_structure(path, parameters, force_field='ff14SB', pH=7.4, *,
                    allow_automatic_histidines=False, pdb_report=None, mode='cationize'):
     raw = []
     last = None
-    supported = {spec['parent'] for spec in catalog.templates(mode)} | {'HIS'}
+    supported = set(catalog.CANONICAL_PARENTS) | {spec['parent'] for spec in catalog.templates(mode)} | {'HIS'}
     for line in Path(path).read_text().splitlines():
         if line.startswith(('ATOM  ', 'HETATM')):
             if line[16:17].strip():
@@ -1427,6 +1427,13 @@ def _warn_if_not_reproducible(config: WorkflowConfig, replay):
 
 def run(config: WorkflowConfig):
     """Create or automatically resume one hash-verified progressive run."""
+    from .catalog import use_parameter_libraries
+    mode = config.resolved_mode()
+    with use_parameter_libraries(**{mode: config.parameters_dir}):
+        return _run_single_impl(config)
+
+
+def _run_single_impl(config: WorkflowConfig):
     mode = config.resolved_mode()
     spec = mode_spec(mode)
     total_key = 'total_carboxyl_groups' if mode == 'cationize' else 'total_amine_groups'
@@ -2070,12 +2077,18 @@ def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label:
 
 
 def run_mix(config: MixConfig):
-    """Run a mixed cationization + anionization workflow in one output directory.
+    """Run a mixed cationization + anionization workflow in one output directory."""
+    from .catalog import use_parameter_libraries
+    mixed_params, _, _ = _resolve_mix_bivalent_policy(config)
+    with use_parameter_libraries(
+        cationize=config.cationize_parameters_dir,
+        anionize=config.anionize_parameters_dir,
+        mixed=mixed_params,
+    ):
+        return _run_mix_impl(config)
 
-    Bivalent terminal residues (N-terminal Asp/Glu and C-terminal Lys) are
-    excluded automatically so cationization and anionization act on strictly
-    disjoint native site sets with no 3-letter residue-name collisions.
-    """
+
+def _run_mix_impl(config: MixConfig):
     if config.order not in {'cationize-first', 'anionize-first', 'alternate'}:
         raise ValueError("order must be 'cationize-first', 'anionize-first', or 'alternate'")
     start_with = normalize_mode(config.start_with)

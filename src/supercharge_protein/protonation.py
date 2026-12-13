@@ -11,7 +11,14 @@ import math
 from pathlib import Path
 import string
 
-from .catalog import templates
+from .catalog import is_builtin_template, templates
+
+_STANDARD_NATIVE_HEAVY = frozenset({
+    'N', 'CA', 'C', 'O', 'OXT',
+    'CB', 'CG', 'CG1', 'CG2', 'CD', 'CD1', 'CD2', 'CE', 'CE1', 'CE2', 'CE3',
+    'CZ', 'CZ2', 'CZ3', 'CH2', 'ND1', 'ND2', 'NE', 'NE1', 'NE2', 'NH1', 'NH2',
+    'NZ', 'OD1', 'OD2', 'OE1', 'OE2', 'OG', 'OG1', 'OH', 'SD', 'SG',
+})
 from .modes import normalize_mode
 
 
@@ -81,7 +88,41 @@ def prepare_input(structure, *, mode=None):
         backbone = {r.native_atom_indices[n] for n in ('N', 'CA', 'C', 'O', 'OXT') if n in r.native_atom_indices}
         introduced = {}
         added_names = set()
-        if res_mode == 'cationize' and r.modified_groups:
+        is_custom_chem = bool(
+            spec and (spec.get('custom_chemistry') or not is_builtin_template(r.canonical_name, res_mode))
+        )
+        if is_custom_chem and r.modified_groups:
+            explicit_added = spec.get('added_atoms')
+            if explicit_added is not None:
+                added_names = {str(n).strip() for n in explicit_added}
+            else:
+                added_names = {
+                    atoms[i].name for i in r.atom_indices
+                    if atoms[i].atomic_number != 1 and atoms[i].name not in _STANDARD_NATIVE_HEAVY
+                }
+            for ion in spec.get('fixed_ions', ()):
+                ion_atom = str(ion.get('atom', '')).strip()
+                ion_kind = str(ion.get('kind', '')).strip().lower()
+                ion_group = str(ion.get('group', r.modified_groups[0])).strip()
+                matching = [i for i in r.atom_indices if atoms[i].name == ion_atom]
+                if len(matching) != 1:
+                    raise ProtonationError(
+                        f'Custom fixed ion atom {ion_atom!r} is missing/ambiguous at residue ordinal {r.ordinal}'
+                    )
+                idx_ion = matching[0]
+                if ion_kind == 'amine':
+                    introduced[idx_ion] = ('cationize', ion_group)
+                    introduced_amines.append(dict(
+                        residue_ordinal=r.ordinal, atom=ion_atom, modified_group=ion_group,
+                        fixed_charge_e=int(ion.get('charge', 1)), chain_id=r.chain_id, original_id=r.original_id,
+                    ))
+                elif ion_kind == 'carboxylate':
+                    introduced[idx_ion] = ('anionize', ion_group)
+                    introduced_carboxylates.append(dict(
+                        residue_ordinal=r.ordinal, atom=ion_atom, modified_group=ion_group,
+                        fixed_charge_e=int(ion.get('charge', -1)), chain_id=r.chain_id, original_id=r.original_id,
+                    ))
+        elif res_mode == 'cationize' and r.modified_groups:
             reused_fragments = {
                 'ASL': {'N2', 'C5', 'C6', 'N3'}, 'NSL': {'N2', 'C5', 'C6', 'N3'},
                 'GLS': {'N2', 'C6', 'C7', 'N3'}, 'LCL': {'N2', 'C3', 'C4', 'N3'},

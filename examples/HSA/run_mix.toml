@@ -1,0 +1,49 @@
+# supercharge-protein mix run settings for HSA (1N5U)
+# Use with: supercharge-protein mix -c run_mix.toml
+
+[input]
+pdb = "1n5u_native_ready.pdb"
+
+[output]
+directory = "hsa_mixed_cat25_ani25"
+formats = ["amber"]
+export_every_step = false
+keep_maps = false
+
+[mix]
+cationize = 25
+anionize = 25
+order = "alternate"
+start_with = "cationize"
+
+[chemistry]
+force_field = "ff14SB"
+protonation = "propka"
+ph = 7.4
+
+[electrostatics]
+solver = "coulomb"
+temperature_K = 298.0
+solvent_dielectric = 78.5
+salt_M = 0.15
+cationize_probe_radius_A = 1.369
+sampling_spacing_A = 1.0
+sphere_radius_A = 5.0
+
+[accessibility]
+anionize_probe_radius_A = 1.4
+
+[minimization]
+engine = "openmm"
+platform = "auto"
+threads = "auto"
+restraint_atoms = "backbone"
+restraint_k_kcal_mol_A2 = 10.0
+min_tolerance_kcal_mol_A = 0.1
+min_steps = 20000
+
+[sterics]
+beam_width = 8
+
+[selection]
+rerank_each_step = false

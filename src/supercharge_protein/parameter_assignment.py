@@ -8,7 +8,7 @@ import xml.etree.ElementTree as E
 
 import numpy as np
 
-from .catalog import by_name, find_any
+from .catalog import by_name, find_any, use_parameter_libraries
 from .forcefields import check_bonded_coverage, data_directory, load_forcefield, profile
 from .modes import infer_mode_from_library
 from .off import read_units
@@ -119,6 +119,22 @@ def _expected_cmap(ff, topology, force_field, *, atom_types=None):
 def parameterize(structure, folder, force_field='ff14SB', implicit=False, names=None, *,
                  mode=None, extra_folder=None, mixed_folder=None):
     """Return (ParmEd structure, OpenMM System), preserving graph and fitted q."""
+    resolved_mode = infer_mode_from_library(folder) if mode is None else mode
+    other_mode = 'anionize' if resolved_mode == 'cationize' else 'cationize'
+    lib_kwargs = {resolved_mode: folder}
+    if extra_folder is not None:
+        lib_kwargs[other_mode] = extra_folder
+    if mixed_folder is not None:
+        lib_kwargs['mixed'] = mixed_folder
+    with use_parameter_libraries(**lib_kwargs):
+        return _parameterize_impl(
+            structure, folder, force_field=force_field, implicit=implicit, names=names,
+            mode=resolved_mode, extra_folder=extra_folder, mixed_folder=mixed_folder,
+        )
+
+
+def _parameterize_impl(structure, folder, force_field='ff14SB', implicit=False, names=None, *,
+                       mode=None, extra_folder=None, mixed_folder=None):
     profile(force_field)
     import parmed
     from openmm import unit
