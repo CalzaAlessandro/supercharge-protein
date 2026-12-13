@@ -144,8 +144,8 @@ def _add_mix_arguments(mix):
                           help='Target percentage of eligible carboxyl groups to cationize (0..100)')
     io_group.add_argument('--anionize', type=str, required=True, metavar='PCT',
                           help='Target percentage of eligible amine groups to anionize (0..100)')
-    io_group.add_argument('--order', choices=['cationize-first', 'anionize-first'], default='cationize-first',
-                          help='Sequential order of the two modification stages')
+    io_group.add_argument('--order', choices=['cationize-first', 'anionize-first', 'alternate'], default='alternate',
+                          help='Modification schedule: alternate (balanced step-by-step, default), cationize-first, or anionize-first')
     io_group.add_argument('--formats', nargs='+', choices=['amber', 'openmm', 'gromacs'], default=['amber'],
                           help='Physical parameter exports; PDB and OpenMM XML/JSON checkpoints are always retained')
     io_group.add_argument('--cationize-parameters', type=Path, default=None,
@@ -262,12 +262,13 @@ def parser(*, prog: str = 'supercharge-protein', default_mode: str | None = None
         run_parsers[subname] = sub
     mix = subcommands.add_parser(
         'mix',
-        help='Combine cationization and anionization sequentially (computational ampholytic / charge-patterned models)',
+        help='Combine cationization and anionization (alternate, cationize-first, or anionize-first)',
         description=(
             'Apply both cationization (+2 e/site on native carboxyls) and anionization (-2 e/site on native amines) '
-            'sequentially to one protein. Note: EDC/ethylenediamine and succinic anhydride are not mutually orthogonal '
-            'in a one-pot wet-lab reaction; stage-1 modified residues and introduced arms are locked in silico so '
-            'stage 2 acts strictly on remaining unmodified native sites.'
+            'to one protein (either alternating step by step or sequentially). Bivalent terminal residues '
+            '(N-terminal Asp/Glu and C-terminal Lys) are excluded automatically so both site pools stay strictly '
+            'disjoint. Note: EDC/ethylenediamine and succinic anhydride are not mutually orthogonal in a one-pot '
+            'wet-lab reaction; already-modified residues and introduced arms are locked in silico.'
         ),
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )

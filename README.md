@@ -110,10 +110,10 @@ supercharge-protein anionize --pdb prepared/protein.pdb --output series_anionize
 
 # Mixed supercharging (computational ampholytic / charge-patterned model)
 supercharge-protein mix --pdb prepared/protein.pdb --output mixed_cat25_ani25 \
-  --cationize 25 --anionize 25 --order cationize-first --formats amber openmm gromacs
+  --cationize 25 --anionize 25 --order alternate --formats amber openmm gromacs
 ```
 
-> **Mixed-mode chemical scope:** Sequential wet-lab EDC/ethylenediamine amidation and succinic anhydride acylation are not mutually orthogonal in one pot (introduced carboxylates and amines would cross-react without protecting-group or site-selective chemistry). `supercharge-protein mix` locks stage-1 modified residues and their introduced arms in silico so stage 2 modifies only remaining unmodified native sites.
+> **Mixed-mode chemical scope:** Sequential wet-lab EDC/ethylenediamine amidation and succinic anhydride acylation are not mutually orthogonal in one pot (introduced carboxylates and amines would cross-react without protecting-group or site-selective chemistry). `supercharge-protein mix` excludes bivalent terminal residues (N-terminal Asp/Glu and C-terminal Lys) so both site pools are strictly disjoint, locks modified residues and introduced arms in silico, and supports `--order alternate` (balanced step-by-step), `cationize-first`, and `anionize-first`.
 
 Or run the bundled dual-mode peptide smoke test (`Asp–Glu–Leu` + `Lys–Gly–Lys`):
 

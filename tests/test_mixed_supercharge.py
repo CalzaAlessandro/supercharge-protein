@@ -218,27 +218,145 @@ class MixedSuperchargeTests(unittest.TestCase):
         self.assertEqual(len(cat_residues), 2)
         self.assertEqual(len(ani_residues), 1)
 
-    def test_asz_three_letter_collision_rejected_cleanly(self):
-        # Force N-terminal ASP1 -> ASZ (anionize), then force C-terminal ASP13 side -> ASZ (cationize)
+    def test_asz_three_letter_collision_rejected_cleanly_in_direct_chaining(self):
+        # Direct standalone chaining (without mix bivalent exclusion) still guards against
+        # simultaneous N-terminal anionized ASZ + C-terminal cationized ASZ.
         ani_order = self.tmp / 'ani_asz.txt'
         ani_order.write_text('A:1:terminal\n', encoding='utf-8')
         cat_order = self.tmp / 'cat_asz.txt'
         cat_order.write_text('A:13:side\n', encoding='utf-8')
+        ani_out = self.tmp / 'direct_ani_asz'
+        run(WorkflowConfig(
+            output_dir=ani_out,
+            parameters_dir=default_parameters('anionize'),
+            mode='anionize',
+            pdb_path=self.asp_asp_peptide,
+            percentages=('25',),
+            formats=('amber',),
+            protonation='fixed',
+            platform='CPU',
+            threads=1,
+            site_order_path=ani_order,
+        ))
         with self.assertRaisesRegex(WorkflowError, 'ASZ'):
-            run_mix(MixConfig(
-                output_dir=self.tmp / 'mix_asz_collision',
-                cationize_percent='25',
-                anionize_percent='25',
-                cationize_parameters_dir=default_parameters('cationize'),
-                anionize_parameters_dir=default_parameters('anionize'),
-                order='anionize-first',
-                pdb_path=self.asp_asp_peptide,
+            run(WorkflowConfig(
+                output_dir=self.tmp / 'direct_cat_asz_collision',
+                parameters_dir=default_parameters('cationize'),
+                mode='cationize',
+                topology_path=ani_out / '25' / 'system.xml',
+                coordinates_path=ani_out / '25' / 'state.json',
+                percentages=('25',),
+                formats=('amber',),
                 protonation='fixed',
                 platform='CPU',
                 threads=1,
-                cationize_site_order_path=cat_order,
-                anionize_site_order_path=ani_order,
+                site_order_path=cat_order,
             ))
+
+    def test_mix_excludes_bivalent_termini_and_prevents_collision(self):
+        # hsa_1_13 starts with bivalent N-terminal ASP1 and ends with C-terminal ASP13.
+        # In mix mode, ASP1 is excluded automatically so both site pools are disjoint and collision-free.
+        out = self.tmp / 'mix_bivalent_excluded'
+        result = run_mix(MixConfig(
+            output_dir=out,
+            cationize_percent='50',
+            anionize_percent='50',
+            cationize_parameters_dir=default_parameters('cationize'),
+            anionize_parameters_dir=default_parameters('anionize'),
+            order='alternate',
+            pdb_path=self.asp_asp_peptide,
+            protonation='fixed',
+            platform='CPU',
+            threads=1,
+        ))
+        excluded = result['excluded_bivalent_residues']
+        self.assertEqual(len(excluded), 1)
+        self.assertEqual(excluded[0]['residue'], '1')
+        self.assertEqual(excluded[0]['residue_name'], 'ASP')
+        self.assertEqual(excluded[0]['context'], 'n_terminal')
+        final_dir = out / result['stages'][-1]
+        parm = parmed.load_file(
+            str(final_dir / 'exports' / 'system.parm7'),
+            xyz=str(final_dir / 'exports' / 'system.rst7'),
+        )
+        # Bivalent ASP1 remains unmodified ASP
+        self.assertEqual(parm.residues[0].name, 'ASP')
+
+    def test_mix_alternate_ff14sb_propka_exports_and_resume(self):
+        out = self.tmp / 'mix_alternate_ff14sb'
+        rc = cli.main([
+            'mix',
+            '--pdb', str(self.peptide),
+            '--output', str(out),
+            '--cationize', '50',
+            '--anionize', '100',
+            '--order', 'alternate',
+            '--formats', 'amber', 'openmm', 'gromacs',
+            '--force-field', 'ff14SB',
+            '--protonation', 'propka',
+            '--platform', 'CPU',
+            '--threads', '1',
+        ])
+        self.assertEqual(rc, 0)
+        summary = json.loads((out / 'MIX_COMPLETE.json').read_text(encoding='utf-8'))
+        self.assertEqual(summary['order'], 'alternate')
+        self.assertEqual(summary['schedule'], ['cationize', 'anionize', 'cationize', 'anionize'])
+        self.assertEqual(summary['cationized_groups'], 2)
+        self.assertEqual(summary['anionized_groups'], 2)
+        self.assertEqual(summary['stages'], ['0', 'alt_cat50_ani100'])
+        self.assertAlmostEqual(summary['final_charge_e'], summary['native_charge_e'], places=3)
+        self.assertTrue((out / 'SITE_ORDER_MIX.csv').is_file())
+        self.assertTrue((out / 'SITE_ORDER_CATIONIZE.csv').is_file())
+        self.assertTrue((out / 'SITE_ORDER_ANIONIZE.csv').is_file())
+        final_dir = out / 'alt_cat50_ani100'
+        atom_types_csv = (final_dir / 'exports' / 'atom_types.csv').read_text(encoding='utf-8')
+        self.assertIn('protein-JC', atom_types_csv)
+        self.assertIn('protein-ZC', atom_types_csv)
+        parm = parmed.load_file(
+            str(final_dir / 'exports' / 'system.parm7'),
+            xyz=str(final_dir / 'exports' / 'system.rst7'),
+        )
+        audit = protonation.audit(parm, self.tmp / 'propka_alt_audit', pH=7.4, mode='cationize')
+        self.assertEqual(len(audit['mapping']['introduced_amines']), 2)
+        self.assertEqual(len(audit['mapping']['introduced_carboxylates']), 2)
+        self.assertTrue(audit['mapping'].get('has_mixed_modifications'))
+
+        # Resume idempotence
+        rc_resume = cli.main([
+            'mix',
+            '--pdb', str(self.peptide),
+            '--output', str(out),
+            '--cationize', '50',
+            '--anionize', '100',
+            '--order', 'alternate',
+            '--formats', 'amber', 'openmm', 'gromacs',
+            '--force-field', 'ff14SB',
+            '--protonation', 'propka',
+            '--platform', 'CPU',
+            '--threads', '1',
+        ])
+        self.assertEqual(rc_resume, 0)
+
+    def test_mix_alternate_ff19sb_preserves_cmap(self):
+        out = self.tmp / 'mix_alternate_ff19sb'
+        rc = cli.main([
+            'mix',
+            '--pdb', str(self.peptide),
+            '--output', str(out),
+            '--cationize', '25',
+            '--anionize', '50',
+            '--order', 'alternate',
+            '--formats', 'amber', 'openmm',
+            '--force-field', 'ff19SB',
+            '--protonation', 'fixed',
+            '--platform', 'CPU',
+            '--threads', '1',
+        ])
+        self.assertEqual(rc, 0)
+        from openmm import XmlSerializer
+        system = XmlSerializer.deserialize((out / 'alt_cat25_ani50' / 'system.xml').read_text(encoding='utf-8'))
+        cmap_count = sum(f.getNumTorsions() for f in system.getForces() if type(f).__name__ == 'CMAPTorsionForce')
+        self.assertGreater(cmap_count, 0)
 
     def test_mix_zero_percent_second_stage(self):
         out = self.tmp / 'mix_cat50_ani0'

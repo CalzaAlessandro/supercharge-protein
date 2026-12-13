@@ -296,7 +296,22 @@ def _original_id(residue):
     return f'{number}{insertion}'
 
 
-def inspect_structure(structure, *, provenance: Mapping | None = None, mode: str = 'cationize') -> ProteinTopology:
+def is_bivalent_terminal(parent: str, context: str) -> bool:
+    """Return True for terminal residues targetable by both cationize and anionize.
+
+    - N-terminal ASP/GLU: alpha-amine (anionize) + side-chain carboxyl (cationize).
+    - C-terminal LYS: alpha-carboxyl (cationize) + side-chain amine (anionize).
+    """
+    return (context == 'n_terminal' and parent in {'ASP', 'GLU'}) or (context == 'c_terminal' and parent == 'LYS')
+
+
+def inspect_structure(
+    structure,
+    *,
+    provenance: Mapping | None = None,
+    mode: str = 'cationize',
+    exclude_bivalent_termini: bool = False,
+) -> ProteinTopology:
     """Validate a protein-only topology and enumerate remaining modifiable sites."""
     resolved_mode = normalize_mode(mode)
     atoms, residues = list(structure.atoms), list(structure.residues)
@@ -388,6 +403,8 @@ def inspect_structure(structure, *, provenance: Mapping | None = None, mode: str
         # Residues already modified by the opposite chemistry are locked against cross-modification
         # (no doubly modified cross-chemistry QM template exists, and newly introduced tails do not cross-react).
         if source_mode is not None and source_mode != resolved_mode:
+            continue
+        if exclude_bivalent_termini and is_bivalent_terminal(state.parent, context):
             continue
         if resolved_mode == 'cationize':
             remaining = []

@@ -5,7 +5,7 @@ PROPKA history and checked exports. Resume never changes a committed artifact.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import fcntl
 import importlib.metadata
@@ -26,7 +26,7 @@ from .electrostatics import APBSConfig
 from .modes import mode_spec, normalize_mode
 from .potential_solvers import screened_coulomb, solve
 from .sterics import RotatableBond, choose_rotamer, derive_rotations
-from .topology import _REUSED_MAPS, inspect_structure
+from .topology import _REUSED_MAPS, inspect_structure, is_bivalent_terminal
 
 LOG = logging.getLogger(__name__)
 _VALIDATED = {'validated', 'reused_validated_HSA_template',
@@ -77,6 +77,7 @@ class WorkflowConfig:
     site_order_path: Path | None = None
     relaxed_ranking: bool = False
     companion_parameters_dir: Path | None = None
+    exclude_bivalent_termini: bool = False
 
     def resolved_mode(self) -> str:
         return normalize_mode(self.mode)
@@ -250,6 +251,8 @@ def validate_inputs(config: WorkflowConfig):
             p.name: _sha(p) for p in sorted(comp.iterdir())
             if p.is_file() and p.suffix in {'.lib', '.json', '.xml', '.csv', '.frcmod'}
         }
+    if config.exclude_bivalent_termini:
+        signature['exclude_bivalent_termini'] = True
     signature['implementation_sha256'] = {name: _sha(Path(__file__).with_name(name)) for name in impl_files}
     output = Path(config.output_dir)
     if output.is_symlink():
@@ -585,6 +588,14 @@ def _load_topology_and_coordinates(topology_path, coordinates_path):
         return structure
 
 
+def _inspect(structure, config: WorkflowConfig):
+    return inspect_structure(
+        structure,
+        mode=config.resolved_mode(),
+        exclude_bivalent_termini=config.exclude_bivalent_termini,
+    )
+
+
 def _initial_structure(config: WorkflowConfig, *, pdb_report=None):
     mode = config.resolved_mode()
     if config.pdb_path is not None:
@@ -596,7 +607,7 @@ def _initial_structure(config: WorkflowConfig, *, pdb_report=None):
         structure, config.parameters_dir, force_field=config.force_field,
         mode=mode, extra_folder=companion,
     )
-    info = inspect_structure(typed, mode=mode)
+    info = _inspect(typed, config)
     _used_templates(info, config.parameters_dir, mode=mode, companion_dir=companion)
     return typed, system
 
@@ -768,7 +779,7 @@ def _export_stage(root, label, checkpoint, metadata):
 def _minimize(structure, config: WorkflowConfig, reference_positions, directory=None, *, restraint_indices=None):
     from .minimization import minimize
     mode = config.resolved_mode()
-    indices = _restraint_indices(inspect_structure(structure, mode=mode), config.restraint_atoms) if restraint_indices is None else restraint_indices
+    indices = _restraint_indices(_inspect(structure, config), config.restraint_atoms) if restraint_indices is None else restraint_indices
     return minimize(
         structure, config.parameters_dir, force_field=config.force_field, engine=config.engine,
         executable=config.engine_executable, directory=directory, reference_positions=reference_positions,
@@ -809,7 +820,7 @@ def _protonate(structure, directory, config: WorkflowConfig, reference, previous
     contexts = supported_native_contexts(config.force_field)
     record = audit(structure, directory / 'before', previous_proposals=previous, pH=config.pH,
                    supported_native_states=set(contexts), mode=mode)
-    info = inspect_structure(structure, mode=mode)
+    info = _inspect(structure, config)
     changes = dict(record['applicable_native_states'])
     for ordinal, state in list(changes.items()):
         if info.residues[int(ordinal) - 1].context not in contexts[state]:
@@ -830,7 +841,7 @@ def _protonate(structure, directory, config: WorkflowConfig, reference, previous
             force_field=config.force_field, mode=mode,
             extra_folder=config.resolved_companion_parameters(),
         )
-        current = inspect_structure(structure, mode=mode)
+        current = _inspect(structure, config)
         structure, minimum = _minimize(structure, config, _reference_positions(current, reference), directory / 'rebuild_minimum')
         after = audit(structure, directory / 'after', previous_proposals=None, pH=config.pH,
                       supported_native_states=set(contexts), mode=mode)
@@ -915,7 +926,7 @@ def _mutate(structure, info, candidate, library, config: WorkflowConfig, referen
             replaced, config.parameters_dir, force_field=config.force_field,
             mode=mode, extra_folder=companion,
         )
-    current = inspect_structure(typed, mode=mode)
+    current = _inspect(typed, config)
     placement = _geometry(current)
     axes = _rotatable_bonds(typed, current, state.ordinal)
     steric = dict(rotations_degrees=[], reason='No permitted nonamide heavy-atom rotation')
@@ -925,21 +936,21 @@ def _mutate(structure, info, candidate, library, config: WorkflowConfig, referen
             residue_ids=[str(atom.residue_ordinal) for atom in current.atoms],
             protected_atoms=current.protected_atoms, disulfide_bonds=current.disulfide_bonds,
             beam_width=config.beam_width)
-    current = inspect_structure(typed, mode=mode)
+    current = _inspect(typed, config)
     if relax:
         minimized, minimization = _minimize(
             typed, config, _reference_positions(current, reference), directory,
             restraint_indices=_restraint_indices(current, config.restraint_atoms),
         )
         final, system = _vacuum_system(minimized, config.parameters_dir, config.force_field, mode=mode, extra_folder=companion)
-        final_info = inspect_structure(final, mode=mode)
+        final_info = _inspect(final, config)
     elif fast_plan and getattr(typed, '_supercharge_system', None) is None:
         final, system, minimization = typed, None, None
         final_info = current
     else:
         final, system = _vacuum_system(typed, config.parameters_dir, config.force_field, mode=mode, extra_folder=companion)
         minimization = None
-        final_info = inspect_structure(final, mode=mode)
+        final_info = _inspect(final, config)
     if (len(final_info.residues) != len(info.residues)
             or _active_modified_count(final_info, mode) != _active_modified_count(info, mode) + 1
             or _other_modified_count(final_info, mode) != _other_modified_count(info, mode)):
@@ -1115,7 +1126,7 @@ def _plan_site_order(config: WorkflowConfig, structure, reference, total_groups,
     site_cache = None
     prev_mut = None
     for step in range(1, count + 1):
-        info = inspect_structure(structure, mode=mode)
+        info = _inspect(structure, config)
         attempt = directory / f'{step:06d}'
         attempt.mkdir(parents=True)
         cand_by_id = {c.candidate_id: c for c in info.candidates}
@@ -1299,7 +1310,7 @@ def _one_step(structure, info, step, total_groups, steps_root, config: WorkflowC
     final, protonation = _protonate(final, attempt / 'protonation', config, reference, previous_protonation)
     companion = config.resolved_companion_parameters()
     final, system = _vacuum_system(final, config.parameters_dir, config.force_field, mode=mode, extra_folder=companion)
-    updated = inspect_structure(final, mode=mode)
+    updated = _inspect(final, config)
     modified = _active_modified_count(updated, mode)
     if modified + len(updated.candidates) != total_groups:
         raise WorkflowError('Total independently targetable group count changed')
@@ -1361,7 +1372,7 @@ def run(config: WorkflowConfig):
     new = not root.exists()
     if new:
         structure, system = _initial_structure(config, pdb_report=pdb_report)
-        initial = inspect_structure(structure, mode=mode)
+        initial = _inspect(structure, config)
         if raw_replay is not None:
             try:
                 replay = site_selection.resolve_site_order(raw_replay, initial, mode=mode)
@@ -1402,7 +1413,7 @@ def run(config: WorkflowConfig):
         if not (baseline / 'STEP_COMPLETE.json').is_file():
             if not new:
                 structure, system = _initial_structure(config, pdb_report=pdb_report)
-                initial = inspect_structure(structure, mode=mode)
+                initial = _inspect(structure, config)
                 modified = _active_modified_count(initial, mode)
                 total = modified + len(initial.candidates)
                 plan = stage_counts(total, config.percentages)
@@ -1426,7 +1437,7 @@ def run(config: WorkflowConfig):
             structure, baseline_minimum = _minimize(structure, config, _reference_positions(initial, reference), attempt / 'minimum')
             structure, protonation = _protonate(structure, baseline_audit, config, reference)
             structure, system = _vacuum_system(structure, config.parameters_dir, config.force_field, mode=mode, extra_folder=companion)
-            initial = inspect_structure(structure, mode=mode)
+            initial = _inspect(structure, config)
             used_map = _used_templates(initial, config.parameters_dir, mode=mode, companion_dir=companion)
             template_hashes = {
                 (name if owner_mode == mode else f'{owner_mode}:{name}'): _sha(lib_path)
@@ -1490,7 +1501,7 @@ def run(config: WorkflowConfig):
         if raw_replay is not None and replay is None:
             baseline_structure, _, _ = _read_checkpoint(baseline, mode=mode)
             try:
-                replay = site_selection.resolve_site_order(raw_replay, inspect_structure(baseline_structure, mode=mode), mode=mode)
+                replay = site_selection.resolve_site_order(raw_replay, _inspect(baseline_structure, config), mode=mode)
             except ValueError as exc:
                 raise WorkflowError(str(exc)) from exc
         planned = reference_record.get('site_plan') or []
@@ -1507,7 +1518,7 @@ def run(config: WorkflowConfig):
         latest, latest_record = committed[step]
         structure, system, _ = _read_checkpoint(latest, mode=mode)
         _used_templates(
-            inspect_structure(structure, mode=mode), config.parameters_dir,
+            _inspect(structure, config), config.parameters_dir,
             mode=mode, companion_dir=config.resolved_companion_parameters(),
         )
         for label, target in plan:
@@ -1522,7 +1533,7 @@ def run(config: WorkflowConfig):
             LOG.warning('The site order file lists %d steps; later steps follow the ranking rule', len(replay))
         stage_steps = {target - initial_count for label, target in plan if label != '0'}
         while initial_count + step < maximum:
-            info = inspect_structure(structure, mode=mode)
+            info = _inspect(structure, config)
             structure, system, latest, latest_record = _one_step(
                 structure, info, step + 1, total, steps_root, config, reference,
                 previous_protonation=latest_record.get('protonation', {}).get('history', {}),
@@ -1616,19 +1627,350 @@ def _parse_single_percent(value, name: str) -> str:
     return format(dec.normalize(), 'f')
 
 
+def _alternate_schedule(n_cat: int, n_ani: int) -> list[str]:
+    """Symmetric proportional schedule alternating cationize and anionize steps."""
+    schedule, done_cat, done_ani = [], 0, 0
+    while done_cat < n_cat or done_ani < n_ani:
+        if done_cat == n_cat:
+            schedule.append('anionize')
+            done_ani += 1
+        elif done_ani == n_ani:
+            schedule.append('cationize')
+            done_cat += 1
+        elif (2 * done_cat + 1) * n_ani <= (2 * done_ani + 1) * n_cat:
+            schedule.append('cationize')
+            done_cat += 1
+        else:
+            schedule.append('anionize')
+            done_ani += 1
+    return schedule
+
+
+def _bivalent_summary(info) -> list[dict]:
+    return [
+        dict(
+            residue_ordinal=r.ordinal,
+            chain=r.chain_id,
+            residue=r.original_id or '',
+            residue_name=r.input_name,
+            context=r.context,
+        )
+        for r in info.residues
+        if is_bivalent_terminal(r.parent, r.context)
+    ]
+
+
+def _write_mix_site_order(root: Path, committed: dict):
+    import csv
+    import io
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(['step', 'mode', 'candidate_id', 'chain', 'residue', 'residue_name', 'group', 'score', 'replayed'])
+    for step in sorted(committed):
+        if not step:
+            continue
+        rec = committed[step][1]
+        sel = rec.get('selection', {})
+        score = sel.get('score', sel.get('score_kBT'))
+        writer.writerow([
+            step,
+            rec.get('mode', ''),
+            sel.get('candidate_id', ''),
+            sel.get('chain', ''),
+            sel.get('residue', ''),
+            sel.get('residue_name', ''),
+            sel.get('group', ''),
+            '' if score is None else f'{float(score):.6g}',
+            bool(sel.get('replayed', False)),
+        ])
+    path = root / 'SITE_ORDER_MIX.csv'
+    tmp = path.with_name('.SITE_ORDER_MIX.csv.tmp')
+    tmp.write_text(buf.getvalue(), encoding='utf-8')
+    tmp.replace(path)
+
+
+def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label: str, common: dict):
+    cat_params = Path(config.cationize_parameters_dir).resolve()
+    ani_params = Path(config.anionize_parameters_dir).resolve()
+    cat_cfg = WorkflowConfig(
+        output_dir=root,
+        parameters_dir=cat_params,
+        companion_parameters_dir=ani_params,
+        mode='cationize',
+        apbs=config.apbs,
+        probe_radius_A=config.cationize_probe_radius_A,
+        topology_path=config.topology_path,
+        coordinates_path=config.coordinates_path,
+        pdb_path=config.pdb_path,
+        percentages=(cat_label,),
+        solver=config.solver,
+        site_order_path=config.cationize_site_order_path,
+        exclude_bivalent_termini=True,
+        **{**common, 'relaxed_ranking': True},
+    )
+    ani_cfg = WorkflowConfig(
+        output_dir=root,
+        parameters_dir=ani_params,
+        companion_parameters_dir=cat_params,
+        mode='anionize',
+        apbs=None,
+        probe_radius_A=config.anionize_probe_radius_A,
+        topology_path=config.topology_path,
+        coordinates_path=config.coordinates_path,
+        pdb_path=config.pdb_path,
+        percentages=(ani_label,),
+        solver='coulomb',
+        site_order_path=config.anionize_site_order_path,
+        exclude_bivalent_termini=True,
+        **{**common, 'relaxed_ranking': True},
+    )
+    # Validate inputs on both configs (without colliding on root/RUN.json)
+    validate_inputs(replace(cat_cfg, output_dir=root / 'internal' / '_validate_cat'))
+    validate_inputs(replace(ani_cfg, output_dir=root / 'internal' / '_validate_ani'))
+
+    raw_cat_replay = site_selection.read_site_order(config.cationize_site_order_path) if config.cationize_site_order_path is not None else None
+    raw_ani_replay = site_selection.read_site_order(config.anionize_site_order_path) if config.anionize_site_order_path is not None else None
+
+    pdb_report = None
+    if config.pdb_path is not None:
+        from .preflight import check_pdb
+        pdb_report = check_pdb(config.pdb_path)
+        if not pdb_report['ok']:
+            raise WorkflowError('PDB check failed: ' + '; '.join(i['message'] for i in pdb_report['issues'] if i['severity'] == 'error'))
+
+    internal = root / 'internal'
+    internal.mkdir(exist_ok=True)
+    baseline = internal / 'baseline'
+    steps_root = internal / 'steps'
+    steps_root.mkdir(exist_ok=True)
+
+    with (root / '.run.lock').open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise WorkflowError('This output directory already has an active workflow') from exc
+
+        from .residue_library import export_residue_library
+        (root / 'residue_templates').mkdir(exist_ok=True)
+        export_residue_library(cat_params, root / 'residue_templates' / 'cationize', mode='cationize')
+        export_residue_library(ani_params, root / 'residue_templates' / 'anionize', mode='anionize')
+
+        if not (baseline / 'STEP_COMPLETE.json').is_file():
+            structure, system = _initial_structure(cat_cfg, pdb_report=pdb_report)
+            cat_info = _inspect(structure, cat_cfg)
+            ani_info = _inspect(structure, ani_cfg)
+            excluded_bivalent = _bivalent_summary(cat_info)
+            if excluded_bivalent:
+                LOG.info(
+                    'Mixed mode: excluding %d bivalent terminal residue(s) (%s) so cationize and anionize site pools stay disjoint',
+                    len(excluded_bivalent),
+                    ', '.join(f"{r['chain']}:{r['residue'] or r['residue_ordinal']}({r['residue_name']})" for r in excluded_bivalent),
+                )
+            cat_initial = _active_modified_count(cat_info, 'cationize')
+            ani_initial = _active_modified_count(ani_info, 'anionize')
+            total_cat = cat_initial + len(cat_info.candidates)
+            total_ani = ani_initial + len(ani_info.candidates)
+            target_cat = stage_counts(total_cat, (cat_label,))[-1][1]
+            target_ani = stage_counts(total_ani, (ani_label,))[-1][1]
+            if target_cat < cat_initial or target_ani < ani_initial:
+                raise WorkflowError('A requested percentage is below the already modified input group count')
+            schedule = _alternate_schedule(target_cat - cat_initial, target_ani - ani_initial)
+            reference = _native_reference(cat_info, config.restraint_atoms)
+            if not (root / 'REFERENCE.json').exists():
+                _json(
+                    root / 'REFERENCE.json',
+                    dict(
+                        mode='mixed',
+                        order='alternate',
+                        positions=reference,
+                        total_carboxyl_groups=total_cat,
+                        total_amine_groups=total_ani,
+                        initial_cationized_groups=cat_initial,
+                        initial_anionized_groups=ani_initial,
+                        target_cationized_groups=target_cat,
+                        target_anionized_groups=target_ani,
+                        excluded_bivalent_residues=excluded_bivalent,
+                        schedule=schedule,
+                    ),
+                    compact=True,
+                )
+            if baseline.exists():
+                if baseline.is_symlink() or not baseline.is_dir():
+                    raise WorkflowError('Unsafe incomplete baseline')
+                failed = _attempt_directory(internal / 'partial_baselines', 0)
+                baseline.rename(failed / 'checkpoint')
+            attempt = _attempt_directory(internal / 'baseline_attempts', 0)
+            baseline_audit = attempt / 'protonation'
+            LOG.info('Preparing mixed baseline: %s restrained minimization with %s', config.engine, config.force_field)
+            structure, baseline_minimum = _minimize(structure, cat_cfg, _reference_positions(cat_info, reference), attempt / 'minimum')
+            structure, protonation = _protonate(structure, baseline_audit, cat_cfg, reference)
+            structure, system = _vacuum_system(structure, cat_params, config.force_field, mode='cationize', extra_folder=ani_params)
+            cat_info = _inspect(structure, cat_cfg)
+            used_map = _used_templates(cat_info, cat_params, mode='cationize', companion_dir=ani_params)
+            template_hashes = {
+                (name if owner_mode == 'cationize' else f'{owner_mode}:{name}'): _sha(lib_path)
+                for (owner_mode, name), lib_path in used_map.items()
+            }
+            baseline_meta = dict(
+                mode='cationize',
+                step=0,
+                modified_groups=cat_initial,
+                reference_sha256=_sha(root / 'REFERENCE.json'),
+                template_hashes=template_hashes,
+                protein_charge_e=float(cat_info.charges_e.sum()),
+                protonation=_checkpoint_protonation(protonation),
+                baseline_minimization=baseline_minimum,
+                force_field=config.force_field,
+                parameters_dir=str(cat_params),
+                companion_parameters_dir=str(ani_params),
+            )
+            _save_checkpoint(
+                structure, system, baseline, baseline_meta,
+                formats=config.formats, force_field=config.force_field,
+                audit_directory=baseline_audit, preflight=pdb_report, mode='cationize',
+            )
+
+        baseline_record = json.loads((baseline / 'STEP_COMPLETE.json').read_text())
+        if _sha(root / 'REFERENCE.json') != baseline_record['reference_sha256']:
+            raise WorkflowError('Native reference positions or alternating schedule changed')
+        ref_record = json.loads((root / 'REFERENCE.json').read_text())
+        reference = ref_record['positions']
+        total_cat = int(ref_record['total_carboxyl_groups'])
+        total_ani = int(ref_record['total_amine_groups'])
+        schedule = list(ref_record['schedule'])
+        excluded_bivalent = list(ref_record.get('excluded_bivalent_residues', []))
+
+        checkpoints = [baseline]
+        checkpoints.extend(path.parent for path in sorted(steps_root.glob('*/checkpoint/STEP_COMPLETE.json')))
+        committed = {}
+        for checkpoint in checkpoints:
+            record = json.loads((checkpoint / 'STEP_COMPLETE.json').read_text())
+            verify_artifacts(checkpoint, record['artifacts'])
+            step = record['step']
+            if step in committed:
+                raise WorkflowError('Duplicate committed step; output history is ambiguous')
+            if step:
+                if record.get('mode') == 'cationize' and 'field_artifacts' in record:
+                    verify_artifacts(checkpoint.parent / 'pb', record['field_artifacts'])
+                if _sha(checkpoint.parent / 'ranking.json') != record['ranking_sha256']:
+                    raise WorkflowError('Committed ranking changed')
+                library = Path(record['library_path'])
+                if not library.is_file() or _sha(library) != record['library_sha256']:
+                    raise WorkflowError('A previously used residue library changed')
+            committed[step] = (checkpoint, record)
+        if sorted(committed) != list(range(max(committed) + 1)):
+            raise WorkflowError('Committed step history has a gap')
+
+        baseline_structure, _, _ = _read_checkpoint(baseline, mode='cationize')
+        cat_replay = (
+            site_selection.resolve_site_order(raw_cat_replay, _inspect(baseline_structure, cat_cfg), mode='cationize')
+            if raw_cat_replay is not None else None
+        )
+        ani_replay = (
+            site_selection.resolve_site_order(raw_ani_replay, _inspect(baseline_structure, ani_cfg), mode='anionize')
+            if raw_ani_replay is not None else None
+        )
+
+        step = max(committed)
+        latest, latest_record = committed[step]
+        structure, system, _ = _read_checkpoint(latest, mode=latest_record.get('mode', 'cationize'))
+
+        cat_step_idx = sum(1 for s in range(1, step + 1) if committed[s][1].get('mode') == 'cationize')
+        ani_step_idx = sum(1 for s in range(1, step + 1) if committed[s][1].get('mode') == 'anionize')
+
+        for next_step in range(step + 1, len(schedule) + 1):
+            step_mode = schedule[next_step - 1]
+            step_cfg = cat_cfg if step_mode == 'cationize' else ani_cfg
+            step_total = total_cat if step_mode == 'cationize' else total_ani
+            if step_mode == 'cationize':
+                forced = cat_replay[cat_step_idx] if (cat_replay is not None and cat_step_idx < len(cat_replay)) else None
+            else:
+                forced = ani_replay[ani_step_idx] if (ani_replay is not None and ani_step_idx < len(ani_replay)) else None
+            info = _inspect(structure, step_cfg)
+            LOG.info('Alternate step %d/%d [%s]', next_step, len(schedule), step_mode)
+            structure, system, latest, latest_record = _one_step(
+                structure, info, next_step, step_total, steps_root, step_cfg, reference,
+                previous_protonation=latest_record.get('protonation', {}).get('history', {}),
+                export=config.export_every_step or next_step == len(schedule),
+                forced_site=forced,
+                planned=None,
+            )
+            committed[next_step] = (latest, latest_record)
+            if step_mode == 'cationize':
+                cat_step_idx += 1
+            else:
+                ani_step_idx += 1
+            _write_mix_site_order(root, committed)
+
+        if len(committed) > 1:
+            _write_mix_site_order(root, committed)
+            cat_rows = [committed[s][1]['selection'] for s in sorted(committed) if s and committed[s][1].get('mode') == 'cationize']
+            ani_rows = [committed[s][1]['selection'] for s in sorted(committed) if s and committed[s][1].get('mode') == 'anionize']
+            if cat_rows:
+                (root / 'SITE_ORDER_CATIONIZE.csv').write_text(
+                    site_selection.render_site_order(cat_rows, mode='cationize'), encoding='utf-8'
+                )
+            if ani_rows:
+                (root / 'SITE_ORDER_ANIONIZE.csv').write_text(
+                    site_selection.render_site_order(ani_rows, mode='anionize'), encoding='utf-8'
+                )
+
+        final_label = f'alt_cat{cat_label}_ani{ani_label}'
+        _export_stage(root, '0', baseline, dict(
+            mode='mixed', stage='baseline', order='alternate',
+            requested_cationize_percent='0', requested_anionize_percent='0',
+        ))
+        _export_stage(root, final_label, latest, dict(
+            mode='mixed', stage='final', order='alternate',
+            requested_cationize_percent=cat_label, requested_anionize_percent=ani_label,
+            cationized_groups=int(ref_record['target_cationized_groups']),
+            total_carboxyl_groups=total_cat,
+            anionized_groups=int(ref_record['target_anionized_groups']),
+            total_amine_groups=total_ani,
+        ))
+
+        completed = dict(
+            mode='mixed',
+            order='alternate',
+            requested_cationize_percent=cat_label,
+            requested_anionize_percent=ani_label,
+            cationized_groups=int(ref_record['target_cationized_groups']),
+            total_carboxyl_groups=total_cat,
+            anionized_groups=int(ref_record['target_anionized_groups']),
+            total_amine_groups=total_ani,
+            excluded_bivalent_residues=excluded_bivalent,
+            native_charge_e=baseline_record['protein_charge_e'],
+            stage1_charge_e=None,
+            final_charge_e=latest_record['protein_charge_e'],
+            stages=['0', final_label],
+            schedule=schedule,
+            scientific_note=_MIX_SCIENTIFIC_NOTE,
+        )
+        if not (root / 'MIX_COMPLETE.json').exists():
+            _json(root / 'MIX_COMPLETE.json', completed)
+        return completed
+
+
 def run_mix(config: MixConfig):
-    """Run a sequential mixed cationization + anionization workflow in one output directory."""
-    if config.order not in {'cationize-first', 'anionize-first'}:
-        raise ValueError("order must be 'cationize-first' or 'anionize-first'")
+    """Run a mixed cationization + anionization workflow in one output directory.
+
+    Bivalent terminal residues (N-terminal Asp/Glu and C-terminal Lys) are
+    excluded automatically so cationization and anionization act on strictly
+    disjoint native site sets with no 3-letter residue-name collisions.
+    """
+    if config.order not in {'cationize-first', 'anionize-first', 'alternate'}:
+        raise ValueError("order must be 'cationize-first', 'anionize-first', or 'alternate'")
     cat_label = _parse_single_percent(config.cationize_percent, 'cationize_percent')
     ani_label = _parse_single_percent(config.anionize_percent, 'anionize_percent')
     root = Path(config.output_dir).resolve()
     if root.is_symlink():
         raise WorkflowError('Output directories must not be symlinks')
     mix_signature = dict(
-        schema_version=1,
+        schema_version=2,
         mode='mixed',
         order=config.order,
+        exclude_bivalent_termini=True,
         cationize_percent=cat_label,
         anionize_percent=ani_label,
         force_field=config.force_field,
@@ -1648,28 +1990,6 @@ def run_mix(config: MixConfig):
     else:
         root.mkdir(parents=True)
         _json(root / 'MIX_RUN.json', mix_signature)
-
-    first_mode, second_mode = (
-        ('cationize', 'anionize') if config.order == 'cationize-first' else ('anionize', 'cationize')
-    )
-    pct_by_mode = {'cationize': cat_label, 'anionize': ani_label}
-    params_by_mode = {
-        'cationize': Path(config.cationize_parameters_dir).resolve(),
-        'anionize': Path(config.anionize_parameters_dir).resolve(),
-    }
-    probe_by_mode = {
-        'cationize': config.cationize_probe_radius_A,
-        'anionize': config.anionize_probe_radius_A,
-    }
-    order_by_mode = {
-        'cationize': config.cationize_site_order_path,
-        'anionize': config.anionize_site_order_path,
-    }
-
-    internal = root / 'internal'
-    internal.mkdir(exist_ok=True)
-    stage1_dir = internal / f'stage1_{first_mode}'
-    stage2_dir = internal / f'stage2_{second_mode}'
 
     common = dict(
         sampling_spacing_A=config.sampling_spacing_A,
@@ -1693,7 +2013,32 @@ def run_mix(config: MixConfig):
         relaxed_ranking=config.relaxed_ranking,
     )
 
-    LOG.info('Mixed stage 1/2: %s to %s%%', first_mode, pct_by_mode[first_mode])
+    if config.order == 'alternate':
+        return _run_mix_alternate(config, root, cat_label, ani_label, common)
+
+    first_mode, second_mode = (
+        ('cationize', 'anionize') if config.order == 'cationize-first' else ('anionize', 'cationize')
+    )
+    pct_by_mode = {'cationize': cat_label, 'anionize': ani_label}
+    params_by_mode = {
+        'cationize': Path(config.cationize_parameters_dir).resolve(),
+        'anionize': Path(config.anionize_parameters_dir).resolve(),
+    }
+    probe_by_mode = {
+        'cationize': config.cationize_probe_radius_A,
+        'anionize': config.anionize_probe_radius_A,
+    }
+    order_by_mode = {
+        'cationize': config.cationize_site_order_path,
+        'anionize': config.anionize_site_order_path,
+    }
+
+    internal = root / 'internal'
+    internal.mkdir(exist_ok=True)
+    stage1_dir = internal / f'stage1_{first_mode}'
+    stage2_dir = internal / f'stage2_{second_mode}'
+
+    LOG.info('Mixed stage 1/2: %s to %s%% (bivalent terminal residues excluded)', first_mode, pct_by_mode[first_mode])
     stage1_cfg = WorkflowConfig(
         output_dir=stage1_dir,
         parameters_dir=params_by_mode[first_mode],
@@ -1707,6 +2052,7 @@ def run_mix(config: MixConfig):
         percentages=(pct_by_mode[first_mode],),
         solver=config.solver if first_mode == 'cationize' else 'coulomb',
         site_order_path=order_by_mode[first_mode],
+        exclude_bivalent_termini=True,
         **common,
     )
     stage1_res = run(stage1_cfg)
@@ -1727,6 +2073,7 @@ def run_mix(config: MixConfig):
         percentages=(pct_by_mode[second_mode],),
         solver=config.solver if second_mode == 'cationize' else 'coulomb',
         site_order_path=order_by_mode[second_mode],
+        exclude_bivalent_termini=True,
         **common,
     )
     stage2_res = run(stage2_cfg)
@@ -1744,6 +2091,9 @@ def run_mix(config: MixConfig):
     baseline_ckpt = stage1_dir / baseline_stage['source_checkpoint']
     stage1_ckpt = stage1_dir / stage1_stage['source_checkpoint']
     stage2_ckpt = stage2_dir / stage2_stage['source_checkpoint']
+
+    baseline_struct, _, _ = _read_checkpoint(baseline_ckpt, mode=first_mode)
+    excluded_bivalent = _bivalent_summary(inspect_structure(baseline_struct, mode=first_mode, exclude_bivalent_termini=True))
 
     short = {'cationize': 'cat', 'anionize': 'ani'}
     stage1_label = f'{short[first_mode]}{pct_by_mode[first_mode]}'
@@ -1784,6 +2134,7 @@ def run_mix(config: MixConfig):
         total_carboxyl_groups=cat_res['total_groups'],
         anionized_groups=ani_res['final_modified_groups'],
         total_amine_groups=ani_res['total_groups'],
+        excluded_bivalent_residues=excluded_bivalent,
         native_charge_e=baseline_stage['protein_charge_e'],
         stage1_charge_e=stage1_stage['protein_charge_e'],
         final_charge_e=stage2_stage['protein_charge_e'],
