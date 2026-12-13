@@ -39,11 +39,11 @@ Combines [`cationize-protein`](https://github.com/CalzaAlessandro/cationize-prot
 
 ## Three modes, one workflow
 
-| Mode | Chemistry | Net shift / site | Default site ranking | Bundled RESP library | Custom torsion type |
-|---|---|---:|---|---|---|
-| **`cationize`** | Ethylenediamine carboxyl amidation (`−COO⁻ → −C(=O)−NH−CH₂−CH₂−NH₃⁺`) on Asp/Glu side chains and C termini | `+2 e` | Screened Coulomb (`coulomb`), optional `apbs` / `pbsa` (`accessible-boltzmann-v1`, probe `1.369 Å`) | **32** states (`parameters/cationize/`) | **`JC`** (`cationize_torsions.frcmod`) |
-| **`anionize`** | Succinic anhydride amine succinylation (`−NH₃⁺ → −NH−C(=O)−CH₂−CH₂−COO⁻`) on Lys side chains and N termini | `−2 e` | Solvent-accessible volume (`accessible-volume-v1`, probe `1.4 Å`) | **28** states (`parameters/anionize/`) | **`ZC`** (`anionize_torsions.frcmod`) |
-| **`mix`** | Combined cationization and anionization (`alternate`, `cationize-first`, or `anionize-first`) | `+2 e` / `−2 e` (`0 e` on bivalent termini) | Mode-specific ranking per step (`--start-with cationize` or `anionize`) | All **63** states (adds `ASM`, `GLM`, `LYM` in `parameters/mixed/`) | **`JC` + `ZC`** together |
+| Mode | Target & chemistry | Shift / site | Default ranking | Templates | Type |
+|---|---|---:|---|---:|---|
+| **`cationize`** | Asp/Glu + C-term amidation (`−COO⁻ → −C(=O)−NH−(CH₂)₂−NH₃⁺`) | `+2 e` | `coulomb` (`apbs`/`pbsa` opt.) | **32** | `JC` |
+| **`anionize`** | Lys + N-term succinylation (`−NH₃⁺ → −NH−C(=O)−(CH₂)₂−COO⁻`) | `−2 e` | Accessible volume (`1.4 Å`) | **28** | `ZC` |
+| **`mix`** | Combined (`alternate`, `cationize-first`, `anionize-first`) | `+2` / `−2 e` | Mode-specific per step | **63** (`+3`) | `JC`+`ZC` |
 
 All three modes share the same preparation, minimization, protonation, and export
 pipeline:
@@ -151,24 +151,24 @@ python examples/quickstart/run_quickstart.py --mode both --output-dir work/quick
 interface (run `supercharge-protein <command> --help` for full examples, or see
 [docs/CLI_REFERENCE.md](docs/CLI_REFERENCE.md)):
 
-| Flag | What it does | Options |
+| Flag | Purpose | Options |
 |---|---|---|
-| `-i` / `--pdb` *(or `--topology` + `--coordinates`)* | Native protein input | `.pdb`, or `.parm7`/`.top`/`.psf`/`.xml` + matching coordinates |
-| `-o` / `--output` | New run folder or verified run folder to resume | Directory path |
-| `-p` / `--percentages` *(cat / ani)* | Cumulative modification levels (`0%` always saved) | `25 50 75 100` (default) |
-| `--cationize` / `--anionize` *(mix)* | Target percentages per chemistry | `0..100` each; `--order alternate` (default), `cationize-first`, `anionize-first`; `--start-with cationize` (default) or `anionize` |
-| `-f` / `--formats` | Force-field export formats (`protein.pdb` + OpenMM XML/JSON always kept) | `amber` (default), `openmm`, `gromacs` |
-| `--force-field` | Protein force field | `ff14SB` (default), `ff19SB` (with CMAP), `ff99SBildn` |
-| `--solver` *(cationize / mix)* | Electrostatic potential model | `coulomb` (default, built-in), `apbs`, `pbsa` |
-| `--protonation` / `--ph` | Native titratable group audit | `propka` (default) or `fixed` / `7.4` (default) |
+| `-i`, `--pdb` | Native protein input (or `--topology` + `--coordinates`) | `.pdb` or topology + coords |
+| `-o`, `--output` | New run folder or verified run to resume | Directory path |
+| `-p`, `--percentages` | Cumulative targets for `cationize`/`anionize` (`0%` always saved) | `25 50 75 100` (default) |
+| `--cationize` / `--anionize` | `mix` targets + `--order` / `--start-with` | `0..100`; `alternate` (default) / `cationize` (default) |
+| `-f`, `--formats` | Force-field exports (`protein.pdb` + OpenMM always kept) | `amber` (default), `openmm`, `gromacs` |
+| `--force-field` | Protein force field | `ff14SB` (default), `ff19SB` (CMAP), `ff99SBildn` |
+| `--solver` | Electrostatics model (`cationize`/`mix`) | `coulomb` (default), `apbs`, `pbsa` |
+| `--protonation` / `--ph` | Native titratable group audit | `propka` (default), `fixed` / `7.4` (default) |
 | `--engine` | Energy minimization engine | `openmm` (default), `amber`, `sander`, `pmemd` |
-| `--restraint-atoms` / `--restraint-k` | Restrained native atoms & harmonic force constant | `backbone` (default, MD) or `heavy` (docking) / `10.0 kcal/(mol Å²)` (default) |
-| `--min-tolerance` / `--min-steps` | Minimization RMS force target & iteration cap | `0.1 kcal/(mol Å)` (default) / `20000` (default) |
-| `--platform` / `-j` `--threads` | OpenMM hardware & CPU thread count | `auto` (default: `CUDA` → `OpenCL` → `CPU`) / `auto` (default) or int |
-| `--rerank-each-step` | Re-rank remaining sites on the minimized structure at each step | `--no-rerank-each-step` (default, planned) or `--rerank-each-step` *(always on in `mix --order alternate`)* |
-| `--site-order` *(or `--cationize-site-order` / `--anionize-site-order`)* | Prescribe an explicit site modification order | Plain text (`A:42`, `A:1:terminal`), CSV, or saved `SITE_ORDER.csv` |
-| `--parameters` *(or `--cationize-parameters` / `--anionize-parameters` / `--mixed-parameters`)* | Custom user residue library — refit existing templates or plug in new carboxyl/amine chemistries (supports `"allow_partial": true` and custom `*.frcmod`) | Bundled library (default) or custom folder ([guide](docs/CUSTOM_PARAMETERS.md)) |
-| `-c` / `--config`, `--init-config`, `--write-config` | Load, scaffold, or save portable TOML settings | `.toml` file path (supported on `cationize`, `anionize`, and `mix`) |
+| `--restraint-atoms` / `--restraint-k` | Restrained native atoms & spring constant | `backbone` (default), `heavy` / `10.0 kcal/(mol Å²)` |
+| `--min-tolerance` / `--min-steps` | Convergence tolerance & iteration cap | `0.1 kcal/(mol Å)` / `20000` (defaults) |
+| `--platform` / `-j` `--threads` | OpenMM hardware & CPU threads | `auto` (`CUDA`→`OpenCL`→`CPU`) / `auto` or int |
+| `--rerank-each-step` | Re-rank after every minimization step | `False` (default, planned) or `True` |
+| `--site-order` | Custom site order (`--cationize/anionize-site-order` in `mix`) | Text (`A:42`), CSV, or `SITE_ORDER.csv` |
+| `--parameters` | Custom chemistry library ([guide](docs/CUSTOM_PARAMETERS.md)) | Bundled (default) or custom folder |
+| `-c`, `--init-config`, `--write-config` | Load, scaffold, or save TOML config | `.toml` path (`cationize`, `anionize`, `mix`) |
 
 <details>
 <summary><b>Subcommands and advanced physics flags</b></summary>
@@ -186,14 +186,21 @@ volume ranking (`accessible-volume-v1`, anionization). External Poisson–Boltzm
 solvers (`--solver apbs`, `--solver pbsa`) add explicit solute/solvent dielectric
 boundaries (`ε_in = 2.0`, `ε_out = 78.5`) at higher computational cost.
 
-| Setting | Fast default | Higher physical detail / constraint | Measured trade-off |
+| Choice | Fast default | Alternative | Measured trade-off |
 |---|---|---|---|
-| **Electrostatics solver** *(cationize / mix)* | `coulomb` (analytical, incremental updates, zero external installs) | `apbs` or `pbsa` (3D finite-difference PB grid with dielectric cavity) | On 129-aa lysozyme (`1AKI`, 16-core CPU): planning takes `0.96 s` (`coulomb`, `250 MiB` RSS) vs `8.4 s` (`apbs`, ~9× slower, `576 MiB` RSS) and `12.3 s` (`pbsa`, ~13× slower). Exposed surface rankings agree closely; use `apbs`/`pbsa` when buried clefts with strong dielectric focusing matter. With `--rerank-each-step`, PB cost multiplies by the number of steps. |
-| **Hardware platform** | `--platform auto` (`CUDA` → `OpenCL` → `CPU`) | `--platform CPU` (`-j auto` or `-j 1`) | GPU cuts 1-step HSA (`1N5U`, 585 aa) minimization to `33.3 s` (Apple M3 Pro `OpenCL`) or `42.0 s` (NVIDIA L40S `CUDA`) vs `456.7 s` (8-thread M3 Pro `CPU`). 16-thread vs 1-thread CPU is `6.7–6.9×` faster (`1UBQ`: `130.6 s` vs `870.2 s`). |
-| **Minimization engine** | `openmm` (GPU or multi-thread CPU) | `sander` / `pmemd` (serial Amber CPU) | Native Amber GBn2 is single-threaded: 1 step on `1KF5` takes `93.3 s` (`sander`, vs `51.3 s` for all 11 steps on L40S `CUDA`); 1 step on `1UBQ` takes `65.4 s` (`pmemd`) / `73.2 s` (`sander`) vs `30.6 s` (OpenMM 16-core CPU) / `4.8 s` (M3 Pro GPU). |
-| **Ranking cadence** | Planned upfront (`--no-rerank-each-step`) | `--rerank-each-step` (re-rank on each minimum) | Planned order repeats identically across CPUs/GPUs (`72/72` rotation/translation trials) and uses incremental `coulomb`. On `1UBQ`, planned vs per-step re-ranking gives Kendall `τ = 0.88` (`p = 5.3 × 10⁻⁶`, `100%` overlap at `75–100%`). |
-| **Restraints** | `--restraint-atoms backbone` (`N/CA/C/O` + disulfides) | `--restraint-atoms heavy` (all unmodified crystal heavy atoms) | `heavy` keeps crystal pockets at `0.04–0.07 Å` heavy-atom RMSD (vs `0.32–0.37 Å` with `backbone`) and converges slightly faster (`1N5U`: `29.1 s` vs `33.3 s`). |
-| **Force field** | `ff14SB` | `ff19SB` (with `24 × 24` backbone CMAP) | `ff19SB` preserves backbone CMAP across Amber, OpenMM, and GROMACS exports with ~10% runtime overhead (`1UBQ` 16-core CPU: `150.0 s` vs `135.7 s`). |
+| **Solver** | `coulomb` (built-in) | `apbs` / `pbsa` (3D PB) | `1AKI` planning: `0.96 s` vs `8.4 s` (`apbs`, ~9×) / `12.3 s` (`pbsa`, ~13×) |
+| **Platform** | `--platform auto` (GPU) | `--platform CPU` | `1N5U` 1 step: `33–42 s` (GPU) vs `456.7 s` (8-core CPU) |
+| **Engine** | `openmm` (GPU/multi-CPU) | `sander` / `pmemd` (1 CPU) | `1UBQ` 1 step: `4.8 s` (GPU) / `30.6 s` (CPU) vs `65–73 s` (Amber) |
+| **Ranking** | Planned upfront | `--rerank-each-step` | Planned repeats identically (`72/72`); `1UBQ` Kendall `τ = 0.88` |
+| **Restraints** | `backbone` (MD) | `heavy` (docking) | `heavy` RMSD `0.04–0.07 Å` (vs `0.32–0.37 Å`), slightly faster |
+| **Force field** | `ff14SB` | `ff19SB` (CMAP) | `ff19SB` adds backbone CMAP at ~10% cost (`1UBQ`: `150` vs `136 s`) |
+
+- Use `coulomb` for standard surface ranking (zero installs, `250 MiB` RSS on
+  `1AKI`); use `apbs`/`pbsa` (`ε_in = 2.0`, `ε_out = 78.5`, `576 MiB` RSS) when
+  buried clefts with strong dielectric focusing matter.
+- With `--rerank-each-step`, Poisson–Boltzmann cost multiplies by the number of
+  steps; `16`-thread CPU is `6.7–6.9×` faster than `1`-thread CPU (`1UBQ`:
+  `130.6 s` vs `870.2 s`).
 
 ### Reference wall times across protein sizes
 
@@ -230,16 +237,16 @@ the built-in ranking rule fills the remaining steps.
 
 ## Parameter libraries and validation
 
-| Component | Cationization (`parameters/cationize/`) | Anionization (`parameters/anionize/`) | Mixed bivalent termini (`parameters/mixed/`) |
-|---|---|---|---|
-| **Bundled states** | **32** (Asp/Glu side + all 20 C-termini + `HID`/`HIP`/`CYX`/`CYM` + doubly modified C-term Asp/Glu) | **28** (Lys side/double + all 20 N-termini incl. `PRZ` + `HID`/`HIP`/`CYX`/`CYM`) | **3** (`ASM` N-term Asp, `GLM` N-term Glu, `LYM` C-term Lys; net `0 e`) |
-| **RESP charges** | `HF/6-31G(d) Pop=MK` two-conformer (PCM-opt + gas ESP for `q = 0` zwitterions, RRMS `0.055–0.100`; charged median `0.028`) | `HF/6-31G(d) Pop=MK` two-conformer, median ESP RRMS `0.024` (`0.013–0.042`) | `HF/6-31G(d) Pop=MK` two-conformer (PCM-opt + gas ESP), RRMS `0.026–0.035` |
-| **Custom alkyl-amide `CH₂` type** | **`JC`** (`cationize_torsions.frcmod`): `C–N–JC–CT` barrier `5.41` vs QM `5.26 kcal/mol` (RMSE `0.215 kcal/mol`) | **`ZC`** (`anionize_torsions.frcmod`): `CT–ZC–N–C` barrier `5.67` vs QM `5.63 kcal/mol` (RMSE `0.094 kcal/mol`) | Uses both **`JC`** and **`ZC`** cleanly together |
-| **Cross-library safety** | `JC` and `ZC` verified unused across all 429 Amber 25 & OpenMM types; native `PRO`/`HYP` untouched | Same | Same |
-| **Multi-FF & `tleap` checks** | **96/96** (`32 × 3` FFs) verified vac + GBn2 + Amber 25 `tleap` | **84/84** (`28 × 3` FFs) verified vac + GBn2 + Amber 25 `tleap` | **9/9** (`3 × 3` FFs) verified vac + GBn2 + Amber 25 `tleap` |
+| Library | States | RESP ESP RRMS | Custom type & QM barrier | Multi-FF + `tleap` |
+|---|---:|---|---|---|
+| **Cationize** (`parameters/cationize/`) | **32** | `0.028` median (`0.055–0.100` neutral) | `JC`: `5.41` vs `5.26 kcal/mol` (RMSE `0.215`) | **96/96** pass |
+| **Anionize** (`parameters/anionize/`) | **28** | `0.024` median (`0.013–0.042`) | `ZC`: `5.67` vs `5.63 kcal/mol` (RMSE `0.094`) | **84/84** pass |
+| **Mixed termini** (`parameters/mixed/`) | **3** (`ASM`/`GLM`/`LYM`) | `0.026–0.035` (`q = 0 e`) | Uses both `JC` + `ZC` | **9/9** pass |
 
-Full QM/RESP provenance, torsion benchmarks, and explicit-water dipeptide MD
-validation live in [docs/PARAMETERS.md](docs/PARAMETERS.md).
+Both `JC` and `ZC` are verified unused across all 429 Amber 25 & OpenMM atom
+types, leaving native `PRO`/`HYP` untouched. Full QM/RESP provenance, torsion
+benchmarks, and explicit-water dipeptide MD validation live in
+[docs/PARAMETERS.md](docs/PARAMETERS.md).
 
 ## HSA reference benchmarks
 

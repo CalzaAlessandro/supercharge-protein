@@ -77,16 +77,18 @@ None of the tools below are required for default `cationize`, `anionize`, or
 `mix` runs. `supercharge-protein doctor` reports which optional binaries are
 detected on `PATH`.
 
-| Program | Used by | Notes |
+| Program | Used by | Where to get it |
 |---|---|---|
-| **APBS (`apbs`)** | `cationize`/`mix --solver apbs` | Nonlinear/linear Poisson–Boltzmann ranking (`ε_in = 2.0`, `ε_out = 78.5`). Bundled in `environment-full.yml`, `Dockerfile --target full`, `apptainer.def`, and `install.py --with-apbs`. Override path with `--apbs`. |
-| **AmberTools (`pbsa`, `sander`, `pmemd`, `tleap`)** | `--solver pbsa`, `--engine amber\|sander\|pmemd`, or rebuilding exported Amber topologies | Bundled in `environment-full.yml`, `Dockerfile --target full`, and `apptainer.def`. Override paths with `--pbsa` or `--engine-executable`. Note: `--pbsa-nonlinear` is slower and remains unqualified on large proteins; linear ICCG (`--no-pbsa-nonlinear`) is the default. |
-| **GROMACS (`gmx`)** | Running exported `.top`/`.gro`/`.itp` topologies | Not needed to generate or round-trip validate GROMACS exports. Use a CMAP-capable GROMACS release when running `ff19SB` exports. |
-| **MODELLER** | `model --method modeller` | Optional template-based loop/missing-residue modeling before `prepare`. Install in a separate Python interpreter if desired and point `SUPERCHARGE_MODELLER_PYTHON` (or `--python`) to it. Requires a valid academic/commercial MODELLER license. |
-| **ESMFold2** | `model --method esmfold` | Optional single-sequence modeling before `prepare` (`--esmfold-model fast\|full`, `--device auto\|cpu\|cuda`). Point `SUPERCHARGE_ESMFOLD_PYTHON` (or `--python`) to its PyTorch/Transformers environment. |
-| **RDKit (`pip install '.[parameterization]'`)** | Developing custom residue templates offline | Only needed if refitting or extending custom parameter libraries alongside Gaussian 16 and AmberTools (`resp`, `respgen`, `espgen`, `antechamber`, `tleap`). |
+| **APBS (`apbs`)** | `--solver apbs` | `environment-full.yml`, Docker `full`, `apptainer.def`, `install.py --with-apbs` |
+| **AmberTools** (`pbsa`, `sander`, `pmemd`, `tleap`) | `--solver pbsa`, `--engine amber` | `environment-full.yml`, Docker `full`, `apptainer.def` |
+| **GROMACS (`gmx`)** | Running exported `.top`/`.gro` | System/Conda (not required for export; needs CMAP for `ff19SB`) |
+| **MODELLER** | `model --method modeller` | Separate licensed Python (`SUPERCHARGE_MODELLER_PYTHON` or `--python`) |
+| **ESMFold2** | `model --method esmfold` | Separate PyTorch/Transformers Python (`SUPERCHARGE_ESMFOLD_PYTHON`) |
+| **RDKit** | Offline template refitting | `pip install '.[parameterization]'` (+ Gaussian 16 / ORCA 6 / AmberTools) |
 
-Legacy environment variables `CATIONIZE_MODELLER_PYTHON`,
-`ANIONIZE_MODELLER_PYTHON`, `CATIONIZE_ESMFOLD_PYTHON`, and
-`ANIONIZE_ESMFOLD_PYTHON` remain recognized as fallbacks when
-`SUPERCHARGE_*` is unset.
+Notes:
+- Override binary paths via `--apbs`, `--pbsa`, or `--engine-executable`.
+  Linear PBSA ICCG (`--no-pbsa-nonlinear`) is the default; `--pbsa-nonlinear`
+  remains unqualified on large proteins.
+- Legacy `CATIONIZE_*` and `ANIONIZE_*` interpreter variables remain supported
+  as fallbacks when `SUPERCHARGE_*` is unset.

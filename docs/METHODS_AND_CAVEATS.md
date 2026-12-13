@@ -6,11 +6,11 @@ supercharging.
 
 ## 1. Chemical modifications
 
-| Mode | Native target group | Modified product | Net charge change |
-|---|---|---|---|
-| **Cationization** | Carboxylate (`−COO⁻`) on internal/terminal `Asp`/`Glu` side chains and biological C termini | Ethylenediamine amide (`−C(=O)−NH−CH₂−CH₂−NH₃⁺`, terminal ammonium fixed at `+1`) | `+2 e` per site |
-| **Anionization** | Ammonium (`−NH₃⁺`, or `Pro` `−NH₂⁺−`) on internal/terminal `Lys` side chains and biological N termini | Succinyl amide (`−NH−C(=O)−CH₂−CH₂−COO⁻`, terminal carboxylate fixed at `−1`) | `−2 e` per site |
-| **Mixed bivalent termini** | N-term `Asp`/`Glu` (side amidated + N-term succinylated) or C-term `Lys` (side succinylated + C-term amidated) | `ASM`, `GLM`, `LYM` (`q = 0 e`, carrying both `+1` `JC` and `−1` `ZC`/succinyl arms) | `0 e` net (`+2 e − 2 e`) |
+| Mode | Target group | Product | Shift / site |
+|---|---|---|---:|
+| **Cationize** | `Asp`/`Glu` + C-term `−COO⁻` | `−C(=O)−NH−(CH₂)₂−NH₃⁺` (`+1` fixed) | `+2 e` |
+| **Anionize** | `Lys` + N-term `−NH₃⁺` (`Pro` `−NH₂⁺−`) | `−NH−C(=O)−(CH₂)₂−COO⁻` (`−1` fixed) | `−2 e` |
+| **Mixed termini** | N-term `Asp`/`Glu`, C-term `Lys` | `ASM`, `GLM`, `LYM` (`JC` + `ZC`) | `0 e` net |
 
 All native disulfide bridges (`CYX` `SG–SG`), chain breaks, insertion codes, and
 non-target side chains remain chemically intact.
