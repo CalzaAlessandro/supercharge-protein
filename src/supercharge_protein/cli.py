@@ -727,7 +727,9 @@ def main(argv=None, *, prog: str = 'supercharge-protein', default_mode: str | No
                 output = Path(args.output)
                 if (output / 'MIX_RUN.json').is_file() and not (output / 'run.toml').exists():
                     write_new(output / 'run.toml', run_toml_text)
-        except (ValueError, RuntimeError, OSError, ImportError) as exc:
+        except Exception as exc:
+            if not isinstance(exc, (ValueError, RuntimeError, OSError, ImportError)) and type(exc).__name__ != 'OpenMMException':
+                raise
             logging.error('%s', exc)
             return 1
         LOG.info(
@@ -842,7 +844,9 @@ def main(argv=None, *, prog: str = 'supercharge-protein', default_mode: str | No
             output = Path(args.output)
             if (output / 'RUN.json').is_file() and not (output / 'run.toml').exists():
                 write_new(output / 'run.toml', run_toml_text)
-    except (ValueError, RuntimeError, OSError, ImportError) as exc:
+    except Exception as exc:
+        if not isinstance(exc, (ValueError, RuntimeError, OSError, ImportError)) and type(exc).__name__ != 'OpenMMException':
+            raise
         logging.error('%s', exc)
         return 1
     LOG.info(

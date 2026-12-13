@@ -211,6 +211,49 @@ def check_pdb(path, output_path=None):
                 issue('missing_terminal_oxygen', 'warning', f'Chain-end residue ordinal {r["ordinal"]} has no OXT.',
                       'Add only the terminal oxygen during explicit preparation after confirming this is the intended chain end.', residue_ordinal=r['ordinal'])
 
+    segment_counts = {}
+    for r in residues:
+        seg_key = (r['model'], r['segment'], r['chain_id'])
+        segment_counts[seg_key] = segment_counts.get(seg_key, 0) + 1
+    for (model_id, _seg, chain_id), count in segment_counts.items():
+        if count < 2:
+            issue(
+                'single_residue_chain', 'error',
+                f'Chain {chain_id or "(blank)"} contains only 1 residue.',
+                'Supply peptide chains with at least 2 covalently linked residues.',
+                chain_id=chain_id, model=model_id,
+            )
+
+    # Detect catastrophic heavy-atom overlaps (< 0.5 Å) that would trigger NaN forces in minimization.
+    heavy_by_model = {}
+    for r in residues:
+        for a in r['atoms']:
+            if not a['hydrogen'] and a['coordinates_A'] is not None:
+                heavy_by_model.setdefault(r['model'], []).append((r, a))
+    for model_id, entries in heavy_by_model.items():
+        if len(entries) < 2:
+            continue
+        import numpy as np
+        from scipy.spatial import cKDTree
+        coords = np.asarray([a['coordinates_A'] for _, a in entries], dtype=float)
+        pairs = sorted(cKDTree(coords).query_pairs(0.5))
+        if pairs:
+            sample = []
+            for idx1, idx2 in pairs[:5]:
+                r1, a1 = entries[idx1]
+                r2, a2 = entries[idx2]
+                d = math.dist(a1['coordinates_A'], a2['coordinates_A'])
+                lbl1 = f'{r1["chain_id"] or "_"}:{r1["original_id"]} {a1["name"]}'
+                lbl2 = f'{r2["chain_id"] or "_"}:{r2["original_id"]} {a2["name"]}'
+                sample.append(f'{lbl1}–{lbl2}={d:.3f} Å')
+            extra = f' (+{len(pairs) - 5} more)' if len(pairs) > 5 else ''
+            issue(
+                'severe_steric_clash', 'error',
+                f'Severe heavy-atom steric overlap (< 0.5 Å) in {len(pairs)} pair(s): {", ".join(sample)}{extra}.',
+                'Resolve overlapping or duplicated heavy-atom coordinates before preparation or supercharging.',
+                clash_count=len(pairs), model=model_id,
+            )
+
     sulfurs = [(r, a) for r in residues for a in r['atoms'] if a['name'] == 'SG' and a['coordinates_A'] is not None]
     candidates = []
     for i, (r, a) in enumerate(sulfurs):

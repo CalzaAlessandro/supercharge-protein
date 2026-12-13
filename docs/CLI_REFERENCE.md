@@ -112,20 +112,36 @@ records, optional `SSBOND`/`TER`):
 
 ## 3. Custom site order files (`--site-order`)
 
-Accepted in three formats (validated against the input topology before step 1):
+Accepted in three formats (validated against the input topology before step 1).
+For **bivalent termini** — residues carrying two target groups of the same
+chemistry, namely a C-terminal `ASP`/`GLU` in `cationize` (side-chain +
+C-terminal `−COO⁻`) or an N-terminal `LYS` in `anionize` (N-terminal +
+side-chain `−NH₃⁺`) — you must specify `side` or `terminal` explicitly, and you
+can list both entries in whichever order they react (writing just `A:585` or
+leaving `group` empty on a bivalent terminus is rejected as ambiguous):
 
-1. **Plain-text list** (blank lines and `#` comments ignored):
+1. **Plain-text list** (blank lines and `#` comments ignored; chain optional for
+   single-chain inputs):
    ```text
-   # chain:residue[:side|terminal] (chain optional for single-chain inputs)
+   # chain:residue[:side|terminal] — cationize example with bivalent C-term GLU585
    A:56
    A:GLU60
-   A:585:terminal
+   A:585:terminal    # C-terminal alpha-carboxyl of GLU585
+   A:585:side        # side-chain carboxyl of the same GLU585
    ```
-   For residues carrying two target groups of the same chemistry (C-terminal
-   `ASP`/`GLU` in `cationize`, or N-terminal `LYS` in `anionize`), append
-   `:side` or `:terminal` to disambiguate.
 2. **Custom CSV:** requires a `residue` column plus optional `chain`,
-   `residue_name`, `group` (`side` or `terminal`), and `step` columns.
+   `residue_name`, `group` (`side` or `terminal`; may be blank for single-group
+   residues), and `step` columns:
+   ```csv
+   chain,residue,group
+   A,1,terminal
+   A,1,side
+   A,56,
+   A,60,side
+   ```
+   *(Anionize example where `A,1` is a bivalent N-terminal `LYS`: its N-terminal
+   α-amine is modified first, then its ε-amine side chain; `A,56` has a single
+   amine so `group` can be left blank.)*
 3. **Saved `SITE_ORDER.csv`:** pass directly from a previous run for exact
    cross-machine replay.
 

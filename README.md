@@ -222,24 +222,33 @@ supercharge-protein cationize -i prepared/protein.pdb -o out_exp --site-order my
 ```
 
 Accepted formats (all entries validated upfront; unmentioned sites fall back to
-the built-in ranking rule):
+the built-in ranking rule). When a terminal residue carries **two reactive groups
+of the same chemistry** — a C-terminal `ASP`/`GLU` in `cationize` (side-chain
+`−COO⁻` + C-terminal `−COO⁻`) or an N-terminal `LYS` in `anionize` (N-terminal
+`−NH₃⁺` + side-chain `−NH₃⁺`) — list each group explicitly with `side` and
+`terminal` (omitting the group on a bivalent terminus raises an ambiguity error):
 
 - **Plain-text list** (`my_sites.txt`, `#` comments ignored; chain optional for
-  single-chain inputs; append `:side` or `:terminal` on bivalent termini):
+  single-chain inputs):
   ```text
-  # Preferred order (chain:residue[:side|terminal])
+  # chain:residue[:side|terminal] — cationize example with bivalent C-term GLU585
   A:56
   A:GLU60
-  A:585:terminal
+  A:585:terminal    # C-terminal alpha-carboxyl of GLU585
+  A:585:side        # side-chain carboxyl of the same GLU585 (distinct step)
   ```
 - **Custom CSV** (`my_sites.csv`, `residue` required; `chain`, `residue_name`,
-  `group`, `step` optional):
+  `group`, `step` optional; leave `group` empty for non-bivalent residues):
   ```csv
   chain,residue,group
-  A,56,side
+  A,1,terminal
+  A,1,side
+  A,56,
   A,60,side
-  A,585,terminal
   ```
+  *(Here `A,1` is a bivalent N-terminal `LYS` in `anionize`, modified first at
+  the N-terminal α-amine and then at its ε-amine side chain; `A,56` has only one
+  reactive group so `group` may be left blank.)*
 - **Saved `SITE_ORDER.csv`** from a previous run for exact cross-machine replay.
 
 ## Parameter libraries and validation

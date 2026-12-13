@@ -158,6 +158,43 @@ class TestPreflightAndPreparation(unittest.TestCase):
             self.assertTrue(Path(report['pdb']).is_file())
             self.assertTrue(check_pdb(report['pdb'])['ok'])
 
+    def test_malformed_pdb_clash_single_residue_and_hsa_clean(self):
+        # Real 585-aa HSA crystal structure must have zero false-positive errors
+        hsa_pdb = ROOT / 'examples/HSA/1n5u_native_ready.pdb'
+        self.assertTrue(check_pdb(hsa_pdb)['ok'])
+
+        base = CAT_PEPTIDE.read_text(encoding='utf-8').splitlines()
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            # 1. Severe heavy-atom overlap (0.0 Å) rejected cleanly by check, prepare, and cationize
+            clash_lines = list(base)
+            ca = next(x for x in clash_lines if x.startswith('ATOM  ') and ' CA  ASP ' in x)
+            for idx, l in enumerate(clash_lines):
+                if l.startswith('ATOM  ') and ' OD1 ASP ' in l:
+                    clash_lines[idx] = l[:30] + ca[30:54] + l[54:]
+                    break
+            clash_pdb = t / 'clash.pdb'
+            clash_pdb.write_text('\n'.join(clash_lines) + '\n', encoding='utf-8')
+            rep = check_pdb(clash_pdb)
+            self.assertFalse(rep['ok'])
+            self.assertTrue(any(i['code'] == 'severe_steric_clash' for i in rep['issues']))
+            with self.assertRaises(ValueError):
+                prepare_pdb(clash_pdb, t / 'prep_clash', protonation='fixed')
+            self.assertEqual(main(['cationize', '-i', str(clash_pdb), '-o', str(t / 'cat_clash'), '-p', '100']), 1)
+            self.assertFalse((t / 'cat_clash').exists())
+
+            # 2. Single-residue chain rejected cleanly upfront
+            single_pdb = t / 'single.pdb'
+            single_pdb.write_text(
+                '\n'.join(l for l in base if not l.startswith('ATOM  ') or l[22:26].strip() == '1') + '\n',
+                encoding='utf-8',
+            )
+            rep_single = check_pdb(single_pdb)
+            self.assertFalse(rep_single['ok'])
+            self.assertTrue(any(i['code'] == 'single_residue_chain' for i in rep_single['issues']))
+            with self.assertRaises(ValueError):
+                prepare_pdb(single_pdb, t / 'prep_single', protonation='fixed')
+
 
 class TestConfigAndCLI(unittest.TestCase):
     def test_init_config_all_workflows_and_roundtrip(self):
