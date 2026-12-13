@@ -107,7 +107,7 @@ class MixedSuperchargeTests(unittest.TestCase):
         res_names = {r.name for r in parm.residues}
         self.assertTrue(res_names & {'ASC', 'GLC'})
         self.assertTrue(res_names & {'LSU', 'PHZ'})
-        atom_types_csv = (final_dir / 'exports' / 'atom_types.csv').read_text(encoding='utf-8')
+        atom_types_csv = (final_dir / 'exports' / 'ATOM_TYPES.csv').read_text(encoding='utf-8')
         self.assertIn('protein-JC', atom_types_csv)
         self.assertIn('protein-ZC', atom_types_csv)
         self.assertTrue((final_dir / 'exports' / 'system.xml').is_file())
@@ -309,7 +309,7 @@ class MixedSuperchargeTests(unittest.TestCase):
         self.assertTrue((out / 'SITE_ORDER_CATIONIZE.csv').is_file())
         self.assertTrue((out / 'SITE_ORDER_ANIONIZE.csv').is_file())
         final_dir = out / 'alt_cat50_ani100'
-        atom_types_csv = (final_dir / 'exports' / 'atom_types.csv').read_text(encoding='utf-8')
+        atom_types_csv = (final_dir / 'exports' / 'ATOM_TYPES.csv').read_text(encoding='utf-8')
         self.assertIn('protein-JC', atom_types_csv)
         self.assertIn('protein-ZC', atom_types_csv)
         parm = parmed.load_file(
