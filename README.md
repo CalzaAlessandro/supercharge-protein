@@ -29,7 +29,7 @@ Combines [`cationize-protein`](https://github.com/CalzaAlessandro/cationize-prot
 - [Three modes, one workflow](#three-modes-one-workflow)
 - [Install (pip, Conda, Docker, Apptainer HPC)](#install-pip-conda-docker-apptainer-hpc)
 - [Quick start](#quick-start)
-- [Input PDB requirements & preparation](#input-pdb-requirements--preparation)
+- [Preparing your starting PDB](#preparing-your-starting-pdb)
 - [Core CLI flags](#core-cli-flags)
 - [Scaling & benchmarks](#scaling--benchmarks)
 - [Custom experimental site order (`--site-order`)](#custom-experimental-site-order---site-order)
@@ -148,41 +148,57 @@ To verify a fresh local installation immediately on the bundled peptides
 python examples/quickstart/run_quickstart.py --mode both --output-dir work/quickstart
 ```
 
-## Input PDB requirements & preparation
+## Preparing your starting PDB
 
 `cationize`, `anionize`, and `mix` expect a **clean, protein-only PDB** (or a
-protein-only `--topology` + `--coordinates` pair) containing canonical amino
-acids (`≥ 2` residues per chain), a single coordinate model, no alternate
-locations (`altLoc`), no waters/ions/ligands (`HETATM`), no missing backbone
-segments, no severe heavy-atom overlaps (`< 0.5 Å`), and explicit histidine
-states (`HID`/`HIE`/`HIP`). Hydrogens are optional on input — `cationize`,
-`anionize`, and `mix` build and minimize them automatically at the `0%` baseline.
+protein-only `--topology` + `--coordinates` pair from Amber, GROMACS, or
+OpenMM):
 
-Recommended preparation pipeline for raw crystal or NMR structures:
+- **Allowed:** canonical amino acids (`≥ 2` residues per chain), optional
+  `SSBOND` and `TER` records, multimers, and PDB insertion codes. Hydrogens are
+  optional (rebuilt and minimized automatically at the `0%` baseline).
+- **Must be cleaned first:** waters, ions, ligands, glycans (`HETATM`),
+  alternate conformers (`altLoc`), multiple NMR `MODEL` blocks, non-standard
+  residues (e.g. `MSE`), missing backbone/loop segments, and severe heavy-atom
+  overlaps (`< 0.5 Å`).
+
+End-to-end setup starting from a raw crystal or NMR PDB:
 
 ```sh
-# 1. Download PDB + linked UniProt metadata/disulfides (optional)
+# 1. Fetch a PDB and linked UniProt metadata/disulfides (optional)
 supercharge-protein fetch --pdb 1AKI -o downloaded
 
-# 2. Audit any PDB before modifying it (read-only; lists exact errors & fixes)
-supercharge-protein check my_protein.pdb
+# 2. Strip HETATM (waters/ions/ligands), keep MODEL 1 and altLoc A (or blank)
+python3 -c '
+from pathlib import Path
+lines, in_m1 = [], True
+for line in Path("downloaded/1AKI.pdb").read_text().splitlines():
+    if line.startswith("MODEL "): in_m1 = line.split()[1] == "1"
+    elif line.startswith("ENDMDL"):
+        if in_m1: break
+    elif in_m1 and (line.startswith(("SSBOND", "TER", "END"))
+                    or (line.startswith("ATOM  ") and line[16] in (" ", "A"))):
+        lines.append(line[:16] + (" " if line.startswith("ATOM  ") else line[16:17]) + line[17:])
+Path("protein_only.pdb").write_text("\n".join(lines) + "\n")
+'
 
-# 3. Repair missing side-chain/OXT heavy atoms, verify CYX, assign HID/HIE/HIP
-supercharge-protein prepare my_protein.pdb \
-  --uniprot-record downloaded/uniprot.json -o prepared
+# 3. Audit the cleaned structure (read-only; lists exact errors & fixes)
+supercharge-protein check protein_only.pdb
+
+# 4. Repair missing side chains/OXT, check CYX disulfides, assign HID/HIE/HIP
+supercharge-protein prepare protein_only.pdb \
+  --uniprot-record downloaded/uniprot.json \
+  -o prepared
 ```
 
-`prepare` is intentionally conservative (`0.0 Å` drift on supplied heavy atoms):
-it repairs missing side-chain/terminal atoms via PDBFixer, cross-checks
-disulfides (`CYX`/`SSBOND`) against UniProt, and assigns initial histidine
-tautomers via PROPKA — it never silently deletes ligands, picks an NMR `MODEL`,
-resolves `altLoc` conformers, or invents missing loops. If `check` reports
-missing loops/residues, rebuild them first with `supercharge-protein model`
-(`MODELLER` or `ESMFold2`, or an external modeler); if your structure contains
-waters, ligands, or cofactors, strip them before `prepare` and re-attach them to
-the exported topology afterward. See the full error-by-error troubleshooting
-table in [docs/CLI_REFERENCE.md](docs/CLI_REFERENCE.md#input-pdb-requirements-and-troubleshooting)
-and the step-by-step walkthrough in [docs/QUICKSTART.md](docs/QUICKSTART.md#2-running-on-your-own-protein).
+Pass `prepared/protein.pdb` to `cationize`, `anionize`, or `mix`. Because
+`prepare` is conservative (`0.0 Å` heavy-atom drift), it never silently guesses
+missing loops or drops ligands: if `check` flags a missing loop
+(`peptide_chain_gap`), rebuild it first with `supercharge-protein model`
+(`MODELLER` or `ESMFold2`), and if you stripped a ligand or cofactor, re-attach
+it to the exported topology afterward. See the error-by-error troubleshooting
+table and complex re-assembly guide in
+[docs/CLI_REFERENCE.md](docs/CLI_REFERENCE.md#input-pdb-requirements-and-troubleshooting).
 
 ## Core CLI flags
 
@@ -335,9 +351,25 @@ Portable HSA TOML configs (`run_cationize.toml`, `run_anionize.toml`,
 
 ## Citation
 
-If you use `supercharge-protein` in published work, please cite the repository
-using the structured metadata in [CITATION.cff](CITATION.cff) (or GitHub's
-*"Cite this repository"* button).
+If you use `supercharge-protein` or its bundled RESP/torsion parameter libraries
+in published work, please cite it using the reference below (machine-readable
+metadata in [CITATION.cff](CITATION.cff)):
+
+```text
+Calza, A. (2026). supercharge-protein: Unified Progressive Protein Cationization and Anionization (Version 1.0.0) [Computer software]. https://github.com/CalzaAlessandro/supercharge-protein
+```
+
+```bibtex
+@software{calza2026superchargeprotein,
+  author  = {Calza, Alessandro},
+  title   = {{supercharge-protein: Unified Progressive Protein Cationization and Anionization}},
+  version = {1.0.0},
+  year    = {2026},
+  month   = dec,
+  license = {Apache-2.0},
+  url     = {https://github.com/CalzaAlessandro/supercharge-protein}
+}
+```
 
 Developed within the **NanoBio Interface Lab** at the Department of Chemistry
 "Giacomo Ciamician," Alma Mater Studiorum – University of Bologna, and the
