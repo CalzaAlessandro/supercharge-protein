@@ -76,6 +76,7 @@ class WorkflowConfig:
     export_every_step: bool = False
     site_order_path: Path | None = None
     relaxed_ranking: bool = False
+    companion_parameters_dir: Path | None = None
 
     def resolved_mode(self) -> str:
         return normalize_mode(self.mode)
@@ -87,6 +88,12 @@ class WorkflowConfig:
 
     def resolved_apbs(self) -> APBSConfig:
         return self.apbs if self.apbs is not None else APBSConfig(executable='not-used')
+
+    def resolved_companion_parameters(self) -> Path | None:
+        if self.companion_parameters_dir is not None:
+            return Path(self.companion_parameters_dir).resolve()
+        from .resources import companion_parameters
+        return companion_parameters(self.parameters_dir, self.resolved_mode())
 
 
 def stage_counts(total_groups: int, percentages=(25, 50, 75, 100)):
@@ -234,6 +241,15 @@ def validate_inputs(config: WorkflowConfig):
             ranking='relaxed' if config.relaxed_ranking else 'planned',
             replay_order_sha256=_sha(replay) if replay else None,
         )
+    if config.companion_parameters_dir is not None:
+        comp = Path(config.companion_parameters_dir).resolve()
+        if not (comp / 'manifest.json').is_file():
+            raise FileNotFoundError(comp / 'manifest.json')
+        signature['companion_parameters_dir'] = str(comp)
+        signature['companion_parameter_bundle_sha256'] = {
+            p.name: _sha(p) for p in sorted(comp.iterdir())
+            if p.is_file() and p.suffix in {'.lib', '.json', '.xml', '.csv', '.frcmod'}
+        }
     signature['implementation_sha256'] = {name: _sha(Path(__file__).with_name(name)) for name in impl_files}
     output = Path(config.output_dir)
     if output.is_symlink():
@@ -282,14 +298,47 @@ def require_validated_template(parameters_dir, candidate):
     return library
 
 
-def _used_templates(info, parameters_dir, mode='cationize'):
-    names = sorted({residue.source_spec['name'] for residue in info.residues if residue.source_spec})
-    for name in names:
-        require_validated_template(
-            parameters_dir,
-            SimpleNamespace(candidate_id='existing:' + name, target_spec=catalog.by_name(name, mode=mode)),
+def _active_modified_count(info, mode: str) -> int:
+    resolved = normalize_mode(mode)
+    return sum(len(residue.modified_groups) for residue in info.residues if residue.source_mode == resolved)
+
+
+def _other_modified_count(info, mode: str) -> int:
+    resolved = normalize_mode(mode)
+    return sum(
+        len(residue.modified_groups)
+        for residue in info.residues
+        if residue.source_mode is not None and residue.source_mode != resolved
+    )
+
+
+def _used_templates(info, parameters_dir, mode='cationize', *, companion_dir=None):
+    resolved_mode = normalize_mode(mode)
+    from .resources import companion_parameters
+    other_dir = Path(companion_dir).resolve() if companion_dir is not None else None
+    seen = {}
+    for residue in info.residues:
+        if not residue.source_spec:
+            continue
+        owner_mode = residue.source_mode or resolved_mode
+        name = residue.source_spec['name']
+        key = (owner_mode, name)
+        if key in seen:
+            continue
+        if owner_mode == resolved_mode:
+            lib_dir = Path(parameters_dir)
+        else:
+            if other_dir is None:
+                other_dir = companion_parameters(parameters_dir, resolved_mode)
+            if other_dir is None:
+                raise WorkflowError(f'Missing {owner_mode} residue library required for existing residue {name}')
+            lib_dir = other_dir
+        lib_path = require_validated_template(
+            lib_dir,
+            SimpleNamespace(candidate_id=f'existing:{owner_mode}:{name}', target_spec=catalog.by_name(name, mode=owner_mode)),
         )
-    return names
+        seen[key] = lib_path
+    return seen
 
 
 def _normalize_labels(structure):
@@ -488,7 +537,7 @@ def _load_topology_and_coordinates(topology_path, coordinates_path):
                     residue.chain = source.get('chain', '')
                     residue.insertion_code = source.get('insertion_code', '')
                     residue.segid = source.get('segid', '')
-                    residue.ter = bool(source.get('ter', False))
+                    residue.ter = bool(source.get('declared_ter', source.get('ter', False)))
                 return structure
             elif 'coordinates_A' in data and 'atoms' in data:
                 pdb_candidate = crd_path.with_name('protein.pdb')
@@ -541,10 +590,14 @@ def _initial_structure(config: WorkflowConfig, *, pdb_report=None):
     if config.pdb_path is not None:
         return _pdb_structure(config.pdb_path, config.parameters_dir, config.force_field, config.pH,
                               pdb_report=pdb_report, mode=mode)
+    companion = config.resolved_companion_parameters()
     structure = _normalize_labels(_load_topology_and_coordinates(config.topology_path, config.coordinates_path))
-    typed, system = parameter_assignment.parameterize(structure, config.parameters_dir, force_field=config.force_field, mode=mode)
+    typed, system = parameter_assignment.parameterize(
+        structure, config.parameters_dir, force_field=config.force_field,
+        mode=mode, extra_folder=companion,
+    )
     info = inspect_structure(typed, mode=mode)
-    _used_templates(info, config.parameters_dir, mode=mode)
+    _used_templates(info, config.parameters_dir, mode=mode, companion_dir=companion)
     return typed, system
 
 
@@ -689,11 +742,13 @@ def _geometry(info):
     return dict(min_bond_A=min_d, max_bond_A=max_d)
 
 
-def _vacuum_system(structure, parameters_dir, force_field, *, mode='cationize'):
+def _vacuum_system(structure, parameters_dir, force_field, *, mode='cationize', extra_folder=None):
     assigned = getattr(structure, '_supercharge_assignment', None)
     if assigned and assigned['force_field'] == force_field and not assigned['implicit_GBn2'] and assigned.get('mode') == mode:
         return structure, structure._supercharge_system
-    return parameter_assignment.parameterize(structure, parameters_dir, force_field=force_field, mode=mode)
+    return parameter_assignment.parameterize(
+        structure, parameters_dir, force_field=force_field, mode=mode, extra_folder=extra_folder,
+    )
 
 
 def _save_checkpoint(structure, system, directory, metadata, *,
@@ -719,7 +774,7 @@ def _minimize(structure, config: WorkflowConfig, reference_positions, directory=
         executable=config.engine_executable, directory=directory, reference_positions=reference_positions,
         restraint_kcal_A2=config.restraint_kcal_A2, tolerance_kcal_A=config.tolerance_kcal_A,
         max_iterations=config.max_iterations, platform=config.platform, threads=config.threads,
-        restraint_indices=indices, mode=mode,
+        restraint_indices=indices, mode=mode, extra_folder=config.resolved_companion_parameters(),
     )
 
 
@@ -770,8 +825,11 @@ def _protonate(structure, directory, config: WorkflowConfig, reference, previous
     result = dict(mode='propka', pH=config.pH, before=disk_record, history=disk_record)
     if changes:
         LOG.info('PROPKA: rebuilding native states %s, then minimizing again', changes)
-        structure, _, applied = apply_native_states(structure, changes, config.parameters_dir,
-                                                    force_field=config.force_field, mode=mode)
+        structure, _, applied = apply_native_states(
+            structure, changes, config.parameters_dir,
+            force_field=config.force_field, mode=mode,
+            extra_folder=config.resolved_companion_parameters(),
+        )
         current = inspect_structure(structure, mode=mode)
         structure, minimum = _minimize(structure, config, _reference_positions(current, reference), directory / 'rebuild_minimum')
         after = audit(structure, directory / 'after', previous_proposals=None, pH=config.pH,
@@ -837,17 +895,26 @@ def _assign_plan_residue_params(replaced, residx, parameters_dir, force_field, *
 def _mutate(structure, info, candidate, library, config: WorkflowConfig, reference, directory=None, *, relax=True, fast_plan=False):
     import parmed
     mode = config.resolved_mode()
+    companion = config.resolved_companion_parameters()
+    target_name = candidate.target_spec['name']
+    for residue in info.residues:
+        if residue.source_mode is not None and residue.source_mode != mode and residue.canonical_name == target_name:
+            raise WorkflowError(
+                f'Selected site {candidate.candidate_id} produces residue name {target_name} ({mode}), '
+                f'which collides with existing {residue.source_mode} residue {target_name} at ordinal {residue.ordinal} '
+                '(N-terminal anionized and C-terminal cationized ASZ/GLZ share one 3-letter PDB/OFF name)'
+            )
     templates = parmed.amber.AmberOFFLibrary.parse(str(library))
-    template = templates[candidate.target_spec['name']]
+    template = templates[target_name]
     state = info.residues[candidate.residue_ordinal - 1]
     mapping = inherited_atom_map(structure, state, template, candidate.target_spec, mode=mode)
     replaced = builder.replace_residue(structure, state.ordinal - 1, template, mapping)
     typed = _assign_plan_residue_params(replaced, state.ordinal - 1, config.parameters_dir, config.force_field, mode=mode) if (fast_plan or relax) else None
     if typed is None:
-        names = sorted(set(_used_templates(info, config.parameters_dir, mode=mode)) | {candidate.target_spec['name']})
-        present = {residue.name for residue in replaced.residues}
-        names = [name for name in names if name in present]
-        typed, _ = parameter_assignment.parameterize(replaced, config.parameters_dir, force_field=config.force_field, names=names, mode=mode)
+        typed, _ = parameter_assignment.parameterize(
+            replaced, config.parameters_dir, force_field=config.force_field,
+            mode=mode, extra_folder=companion,
+        )
     current = inspect_structure(typed, mode=mode)
     placement = _geometry(current)
     axes = _rotatable_bonds(typed, current, state.ordinal)
@@ -864,16 +931,18 @@ def _mutate(structure, info, candidate, library, config: WorkflowConfig, referen
             typed, config, _reference_positions(current, reference), directory,
             restraint_indices=_restraint_indices(current, config.restraint_atoms),
         )
-        final, system = _vacuum_system(minimized, config.parameters_dir, config.force_field, mode=mode)
+        final, system = _vacuum_system(minimized, config.parameters_dir, config.force_field, mode=mode, extra_folder=companion)
         final_info = inspect_structure(final, mode=mode)
     elif fast_plan and getattr(typed, '_supercharge_system', None) is None:
         final, system, minimization = typed, None, None
         final_info = current
     else:
-        final, system = _vacuum_system(typed, config.parameters_dir, config.force_field, mode=mode)
+        final, system = _vacuum_system(typed, config.parameters_dir, config.force_field, mode=mode, extra_folder=companion)
         minimization = None
         final_info = inspect_structure(final, mode=mode)
-    if len(final_info.residues) != len(info.residues) or sum(len(r.modified_groups) for r in final_info.residues) != sum(len(r.modified_groups) for r in info.residues) + 1:
+    if (len(final_info.residues) != len(info.residues)
+            or _active_modified_count(final_info, mode) != _active_modified_count(info, mode) + 1
+            or _other_modified_count(final_info, mode) != _other_modified_count(info, mode)):
         raise WorkflowError('Mutation did not add exactly one independent chemical group')
     old_ss = {tuple(sorted((info.atoms[i].residue_ordinal, info.atoms[j].residue_ordinal))) for i, j in info.disulfide_bonds}
     new_ss = {tuple(sorted((final_info.atoms[i].residue_ordinal, final_info.atoms[j].residue_ordinal))) for i, j in final_info.disulfide_bonds}
@@ -1228,9 +1297,10 @@ def _one_step(structure, info, step, total_groups, steps_root, config: WorkflowC
              candidate.target_spec['name'], 'n/a' if score_val is None else format(score_val, '.6g'), unit_suffix)
     final, system, mutation = _mutate(structure, info, candidate, library, config, reference, attempt / 'minimum')
     final, protonation = _protonate(final, attempt / 'protonation', config, reference, previous_protonation)
-    final, system = _vacuum_system(final, config.parameters_dir, config.force_field, mode=mode)
+    companion = config.resolved_companion_parameters()
+    final, system = _vacuum_system(final, config.parameters_dir, config.force_field, mode=mode, extra_folder=companion)
     updated = inspect_structure(final, mode=mode)
-    modified = sum(len(residue.modified_groups) for residue in updated.residues)
+    modified = _active_modified_count(updated, mode)
     if modified + len(updated.candidates) != total_groups:
         raise WorkflowError('Total independently targetable group count changed')
     checkpoint = attempt / 'checkpoint'
@@ -1243,6 +1313,8 @@ def _one_step(structure, info, step, total_groups, steps_root, config: WorkflowC
         protonation=_checkpoint_protonation(protonation),
         parameters_dir=str(Path(config.parameters_dir).resolve()), force_field=config.force_field,
     )
+    if companion is not None and _other_modified_count(updated, mode) > 0:
+        meta['companion_parameters_dir'] = str(companion)
     if mode == 'cationize':
         meta['PB'] = pb
         meta['field_artifacts'] = (
@@ -1295,7 +1367,7 @@ def run(config: WorkflowConfig):
                 replay = site_selection.resolve_site_order(raw_replay, initial, mode=mode)
             except ValueError as exc:
                 raise WorkflowError(str(exc)) from exc
-        modified = sum(len(residue.modified_groups) for residue in initial.residues)
+        modified = _active_modified_count(initial, mode)
         total = modified + len(initial.candidates)
         plan = stage_counts(total, config.percentages)
         if any(label != '0' and count < modified for label, count in plan):
@@ -1331,7 +1403,7 @@ def run(config: WorkflowConfig):
             if not new:
                 structure, system = _initial_structure(config, pdb_report=pdb_report)
                 initial = inspect_structure(structure, mode=mode)
-                modified = sum(len(r.modified_groups) for r in initial.residues)
+                modified = _active_modified_count(initial, mode)
                 total = modified + len(initial.candidates)
                 plan = stage_counts(total, config.percentages)
                 reference = _native_reference(initial, config.restraint_atoms)
@@ -1350,20 +1422,29 @@ def run(config: WorkflowConfig):
             attempt = _attempt_directory(internal / 'baseline_attempts', 0)
             baseline_audit = attempt / 'protonation'
             LOG.info('Preparing baseline: %s restrained minimization with %s', config.engine, config.force_field)
+            companion = config.resolved_companion_parameters()
             structure, baseline_minimum = _minimize(structure, config, _reference_positions(initial, reference), attempt / 'minimum')
             structure, protonation = _protonate(structure, baseline_audit, config, reference)
-            structure, system = _vacuum_system(structure, config.parameters_dir, config.force_field, mode=mode)
+            structure, system = _vacuum_system(structure, config.parameters_dir, config.force_field, mode=mode, extra_folder=companion)
             initial = inspect_structure(structure, mode=mode)
+            used_map = _used_templates(initial, config.parameters_dir, mode=mode, companion_dir=companion)
+            template_hashes = {
+                (name if owner_mode == mode else f'{owner_mode}:{name}'): _sha(lib_path)
+                for (owner_mode, name), lib_path in used_map.items()
+            }
+            baseline_meta = dict(
+                mode=mode, step=0, modified_groups=modified,
+                reference_sha256=_sha(root / 'REFERENCE.json'),
+                template_hashes=template_hashes,
+                protein_charge_e=float(initial.charges_e.sum()),
+                protonation=_checkpoint_protonation(protonation),
+                baseline_minimization=baseline_minimum, force_field=config.force_field,
+                parameters_dir=str(Path(config.parameters_dir).resolve()),
+            )
+            if companion is not None and _other_modified_count(initial, mode) > 0:
+                baseline_meta['companion_parameters_dir'] = str(companion)
             _save_checkpoint(
-                structure, system, baseline,
-                dict(mode=mode, step=0, modified_groups=modified,
-                     reference_sha256=_sha(root / 'REFERENCE.json'),
-                     template_hashes={name: _sha(Path(config.parameters_dir) / (name + '.lib'))
-                                      for name in _used_templates(initial, config.parameters_dir, mode=mode)},
-                     protein_charge_e=float(initial.charges_e.sum()),
-                     protonation=_checkpoint_protonation(protonation),
-                     baseline_minimization=baseline_minimum, force_field=config.force_field,
-                     parameters_dir=str(Path(config.parameters_dir).resolve())),
+                structure, system, baseline, baseline_meta,
                 formats=config.formats, force_field=config.force_field,
                 audit_directory=baseline_audit, preflight=pdb_report, mode=mode,
             )
@@ -1386,9 +1467,15 @@ def run(config: WorkflowConfig):
             step = record['step']
             if step in committed:
                 raise WorkflowError('Duplicate committed step; output history is ambiguous')
-            for name, digest in record.get('template_hashes', {}).items():
-                if _sha(Path(config.parameters_dir) / (name + '.lib')) != digest:
-                    raise WorkflowError('A baseline residue library changed')
+            for key_name, digest in record.get('template_hashes', {}).items():
+                if ':' in key_name:
+                    owner_mode, name = key_name.split(':', 1)
+                    lib_dir = Path(config.parameters_dir) if owner_mode == mode else config.resolved_companion_parameters()
+                    if lib_dir is None or _sha(lib_dir / (name + '.lib')) != digest:
+                        raise WorkflowError('A baseline companion residue library changed')
+                else:
+                    if _sha(Path(config.parameters_dir) / (key_name + '.lib')) != digest:
+                        raise WorkflowError('A baseline residue library changed')
             if step:
                 if mode == 'cationize' and 'field_artifacts' in record:
                     verify_artifacts(checkpoint.parent / 'pb', record['field_artifacts'])
@@ -1419,7 +1506,10 @@ def run(config: WorkflowConfig):
         step = max(committed)
         latest, latest_record = committed[step]
         structure, system, _ = _read_checkpoint(latest, mode=mode)
-        _used_templates(inspect_structure(structure, mode=mode), config.parameters_dir, mode=mode)
+        _used_templates(
+            inspect_structure(structure, mode=mode), config.parameters_dir,
+            mode=mode, companion_dir=config.resolved_companion_parameters(),
+        )
         for label, target in plan:
             target_step = 0 if label == '0' else target - initial_count
             if target_step in committed:
@@ -1466,3 +1556,240 @@ def run(config: WorkflowConfig):
         if not (root / 'RUN_COMPLETE.json').exists():
             _json(root / 'RUN_COMPLETE.json', completed)
         return completed
+
+
+_MIX_SCIENTIFIC_NOTE = (
+    'Sequential wet-lab carboxyl amidation (EDC/ethylenediamine) and amine succinylation '
+    '(succinic anhydride) are not mutually orthogonal without protecting-group or site-selective '
+    'chemistry because newly introduced tails carry reactive amines or carboxylates. '
+    'In mixed mode, residues modified in stage 1 and their introduced arms are locked in silico '
+    'so stage 2 acts strictly on remaining unmodified native sites, yielding computational '
+    'ampholytic / charge-patterned models.'
+)
+
+
+@dataclass(frozen=True)
+class MixConfig:
+    output_dir: Path
+    cationize_percent: str | float | int
+    anionize_percent: str | float | int
+    cationize_parameters_dir: Path
+    anionize_parameters_dir: Path
+    order: str = 'cationize-first'
+    apbs: APBSConfig | None = None
+    topology_path: Path | None = None
+    coordinates_path: Path | None = None
+    pdb_path: Path | None = None
+    cationize_probe_radius_A: float | None = None
+    anionize_probe_radius_A: float | None = None
+    sampling_spacing_A: float = 1.0
+    keep_maps: bool = False
+    platform: str = 'CPU'
+    restraint_kcal_A2: float = 10.0
+    restraint_atoms: str = 'backbone'
+    tolerance_kcal_A: float = 0.1
+    max_iterations: int = 20000
+    beam_width: int = 8
+    force_field: str = 'ff14SB'
+    engine: str = 'openmm'
+    engine_executable: str | None = None
+    solver: str = 'coulomb'
+    pbsa_nonlinear: bool = False
+    protonation: str = 'propka'
+    pH: float = 7.4
+    formats: tuple = ('amber',)
+    sphere_radius_A: float = 5.0
+    threads: int = 1
+    export_every_step: bool = False
+    cationize_site_order_path: Path | None = None
+    anionize_site_order_path: Path | None = None
+    relaxed_ranking: bool = False
+
+
+def _parse_single_percent(value, name: str) -> str:
+    try:
+        dec = Decimal(str(value))
+    except InvalidOperation as exc:
+        raise ValueError(f'{name} must be a finite percentage between 0 and 100') from exc
+    if not dec.is_finite() or not 0 <= dec <= 100:
+        raise ValueError(f'{name} must be between 0 and 100')
+    return format(dec.normalize(), 'f')
+
+
+def run_mix(config: MixConfig):
+    """Run a sequential mixed cationization + anionization workflow in one output directory."""
+    if config.order not in {'cationize-first', 'anionize-first'}:
+        raise ValueError("order must be 'cationize-first' or 'anionize-first'")
+    cat_label = _parse_single_percent(config.cationize_percent, 'cationize_percent')
+    ani_label = _parse_single_percent(config.anionize_percent, 'anionize_percent')
+    root = Path(config.output_dir).resolve()
+    if root.is_symlink():
+        raise WorkflowError('Output directories must not be symlinks')
+    mix_signature = dict(
+        schema_version=1,
+        mode='mixed',
+        order=config.order,
+        cationize_percent=cat_label,
+        anionize_percent=ani_label,
+        force_field=config.force_field,
+        engine=config.engine,
+        solver=config.solver,
+        protonation=config.protonation,
+        pH=float(config.pH),
+        restraint_atoms=config.restraint_atoms,
+        formats=list(config.formats),
+    )
+    if root.exists():
+        marker = root / 'MIX_RUN.json'
+        if not root.is_dir() or marker.is_symlink() or not marker.is_file():
+            raise WorkflowError('Existing output is not a recognized mixed run; use a new directory')
+        if json.loads(marker.read_text()) != mix_signature:
+            raise WorkflowError('Existing mixed run inputs or settings differ; use a new output directory')
+    else:
+        root.mkdir(parents=True)
+        _json(root / 'MIX_RUN.json', mix_signature)
+
+    first_mode, second_mode = (
+        ('cationize', 'anionize') if config.order == 'cationize-first' else ('anionize', 'cationize')
+    )
+    pct_by_mode = {'cationize': cat_label, 'anionize': ani_label}
+    params_by_mode = {
+        'cationize': Path(config.cationize_parameters_dir).resolve(),
+        'anionize': Path(config.anionize_parameters_dir).resolve(),
+    }
+    probe_by_mode = {
+        'cationize': config.cationize_probe_radius_A,
+        'anionize': config.anionize_probe_radius_A,
+    }
+    order_by_mode = {
+        'cationize': config.cationize_site_order_path,
+        'anionize': config.anionize_site_order_path,
+    }
+
+    internal = root / 'internal'
+    internal.mkdir(exist_ok=True)
+    stage1_dir = internal / f'stage1_{first_mode}'
+    stage2_dir = internal / f'stage2_{second_mode}'
+
+    common = dict(
+        sampling_spacing_A=config.sampling_spacing_A,
+        keep_maps=config.keep_maps,
+        platform=config.platform,
+        restraint_kcal_A2=config.restraint_kcal_A2,
+        restraint_atoms=config.restraint_atoms,
+        tolerance_kcal_A=config.tolerance_kcal_A,
+        max_iterations=config.max_iterations,
+        beam_width=config.beam_width,
+        force_field=config.force_field,
+        engine=config.engine,
+        engine_executable=config.engine_executable,
+        pbsa_nonlinear=config.pbsa_nonlinear,
+        protonation=config.protonation,
+        pH=config.pH,
+        formats=tuple(config.formats),
+        sphere_radius_A=config.sphere_radius_A,
+        threads=config.threads,
+        export_every_step=config.export_every_step,
+        relaxed_ranking=config.relaxed_ranking,
+    )
+
+    LOG.info('Mixed stage 1/2: %s to %s%%', first_mode, pct_by_mode[first_mode])
+    stage1_cfg = WorkflowConfig(
+        output_dir=stage1_dir,
+        parameters_dir=params_by_mode[first_mode],
+        companion_parameters_dir=params_by_mode[second_mode],
+        mode=first_mode,
+        apbs=config.apbs if first_mode == 'cationize' else None,
+        probe_radius_A=probe_by_mode[first_mode],
+        topology_path=config.topology_path,
+        coordinates_path=config.coordinates_path,
+        pdb_path=config.pdb_path,
+        percentages=(pct_by_mode[first_mode],),
+        solver=config.solver if first_mode == 'cationize' else 'coulomb',
+        site_order_path=order_by_mode[first_mode],
+        **common,
+    )
+    stage1_res = run(stage1_cfg)
+
+    stage1_target_dir = stage1_dir / pct_by_mode[first_mode]
+    LOG.info('Mixed stage 2/2: %s to %s%% (starting from %s %s%%)',
+             second_mode, pct_by_mode[second_mode], first_mode, pct_by_mode[first_mode])
+    stage2_cfg = WorkflowConfig(
+        output_dir=stage2_dir,
+        parameters_dir=params_by_mode[second_mode],
+        companion_parameters_dir=params_by_mode[first_mode],
+        mode=second_mode,
+        apbs=config.apbs if second_mode == 'cationize' else None,
+        probe_radius_A=probe_by_mode[second_mode],
+        topology_path=stage1_target_dir / 'system.xml',
+        coordinates_path=stage1_target_dir / 'state.json',
+        pdb_path=None,
+        percentages=(pct_by_mode[second_mode],),
+        solver=config.solver if second_mode == 'cationize' else 'coulomb',
+        site_order_path=order_by_mode[second_mode],
+        **common,
+    )
+    stage2_res = run(stage2_cfg)
+
+    from .residue_library import export_residue_library
+    (root / 'residue_templates').mkdir(exist_ok=True)
+    export_residue_library(params_by_mode['cationize'], root / 'residue_templates' / 'cationize', mode='cationize')
+    export_residue_library(params_by_mode['anionize'], root / 'residue_templates' / 'anionize', mode='anionize')
+
+    baseline_stage = json.loads((stage1_dir / '0' / 'STAGE_COMPLETE.json').read_text())
+    stage1_stage = json.loads((stage1_target_dir / 'STAGE_COMPLETE.json').read_text())
+    stage2_target_dir = stage2_dir / pct_by_mode[second_mode]
+    stage2_stage = json.loads((stage2_target_dir / 'STAGE_COMPLETE.json').read_text())
+
+    baseline_ckpt = stage1_dir / baseline_stage['source_checkpoint']
+    stage1_ckpt = stage1_dir / stage1_stage['source_checkpoint']
+    stage2_ckpt = stage2_dir / stage2_stage['source_checkpoint']
+
+    short = {'cationize': 'cat', 'anionize': 'ani'}
+    stage1_label = f'{short[first_mode]}{pct_by_mode[first_mode]}'
+    final_label = f'{stage1_label}_{short[second_mode]}{pct_by_mode[second_mode]}'
+
+    _export_stage(root, '0', baseline_ckpt, dict(
+        mode='mixed', stage='baseline', requested_cationize_percent='0', requested_anionize_percent='0',
+    ))
+    _export_stage(root, stage1_label, stage1_ckpt, dict(
+        mode='mixed', stage='stage1', chemistry=first_mode,
+        requested_percent=pct_by_mode[first_mode],
+        modified_groups=stage1_res['final_modified_groups'],
+        total_groups=stage1_res['total_groups'],
+    ))
+    _export_stage(root, final_label, stage2_ckpt, dict(
+        mode='mixed', stage='final', order=config.order,
+        requested_cationize_percent=cat_label, requested_anionize_percent=ani_label,
+        cationized_groups=(stage1_res if first_mode == 'cationize' else stage2_res)['final_modified_groups'],
+        total_carboxyl_groups=(stage1_res if first_mode == 'cationize' else stage2_res)['total_groups'],
+        anionized_groups=(stage1_res if first_mode == 'anionize' else stage2_res)['final_modified_groups'],
+        total_amine_groups=(stage1_res if first_mode == 'anionize' else stage2_res)['total_groups'],
+    ))
+
+    for mode_name, sdir in ((first_mode, stage1_dir), (second_mode, stage2_dir)):
+        src_csv = sdir / 'SITE_ORDER.csv'
+        if src_csv.is_file():
+            dst_csv = root / f'SITE_ORDER_{mode_name.upper()}.csv'
+            shutil.copy2(src_csv, dst_csv)
+
+    cat_res = stage1_res if first_mode == 'cationize' else stage2_res
+    ani_res = stage1_res if first_mode == 'anionize' else stage2_res
+    completed = dict(
+        mode='mixed',
+        order=config.order,
+        requested_cationize_percent=cat_label,
+        requested_anionize_percent=ani_label,
+        cationized_groups=cat_res['final_modified_groups'],
+        total_carboxyl_groups=cat_res['total_groups'],
+        anionized_groups=ani_res['final_modified_groups'],
+        total_amine_groups=ani_res['total_groups'],
+        native_charge_e=baseline_stage['protein_charge_e'],
+        stage1_charge_e=stage1_stage['protein_charge_e'],
+        final_charge_e=stage2_stage['protein_charge_e'],
+        stages=['0', stage1_label, final_label],
+        scientific_note=_MIX_SCIENTIFIC_NOTE,
+    )
+    if not (root / 'MIX_COMPLETE.json').exists():
+        _json(root / 'MIX_COMPLETE.json', completed)
+    return completed

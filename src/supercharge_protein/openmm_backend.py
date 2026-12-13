@@ -19,17 +19,58 @@ LEGACY_ATOMS = {
 }
 
 
-def template_xml(folder, names=None, *, mode=None):
+def template_xml(folder, names=None, *, mode=None, extra_folder=None, template_sources=None):
     from .forcefields import _parsed_native_xml, append_frcmod_xml, data_directory, load_frcmod_bundle, profile
     resolved_mode = infer_mode_from_library(folder) if mode is None else mode
+    other_mode = 'anionize' if resolved_mode == 'cationize' else 'cationize'
+    folders = {resolved_mode: Path(folder)}
+    if extra_folder is not None:
+        folders[other_mode] = Path(extra_folder)
     root = ET.Element('ForceField')
-    bundle = load_frcmod_bundle(folder)
+    bundle = {'MASS': [], 'BOND': [], 'ANGLE': [], 'DIHE': [], 'NONB': []}
+    seen_folders = set()
+    for path in folders.values():
+        resolved_path = path.resolve()
+        if resolved_path in seen_folders:
+            continue
+        seen_folders.add(resolved_path)
+        part = load_frcmod_bundle(resolved_path)
+        for key in bundle:
+            bundle[key].extend(part[key])
     if any(bundle.values()):
         xml_path = data_directory() / profile('ff14SB')['xml']
         stamp = os.stat(xml_path)
         native = _parsed_native_xml(os.fspath(xml_path), stamp.st_mtime_ns, stamp.st_size)
         append_frcmod_xml(root, bundle, native, include_nonbonded=True)
     residues = ET.SubElement(root, 'Residues')
+    if template_sources is not None:
+        entries = list(template_sources)
+        seen_names = set()
+        for owner_mode, name in entries:
+            if name in seen_names:
+                raise ValueError(f'Duplicate template name in ForceField XML: {name}')
+            seen_names.add(name)
+            if owner_mode not in folders:
+                raise ValueError(f'Missing parameter directory for {owner_mode} template {name}')
+            lib_path = folders[owner_mode] / f'{name}.lib'
+            if not lib_path.is_file():
+                raise ValueError(f'Requested template {name} ({owner_mode}) is unavailable')
+            spec = by_name(name, mode=owner_mode)
+            unit = read_units(lib_path)[name]
+            r = ET.SubElement(residues, 'Residue', name=name)
+            for a in unit['atoms']:
+                ET.SubElement(r, 'Atom', name=a['name'], type='protein-' + a['amber_type'],
+                              charge=str(a['initial_template_charge_e']))
+            for a, b in unit['bonds']:
+                ET.SubElement(r, 'Bond', atomName1=unit['atoms'][a]['name'], atomName2=unit['atoms'][b]['name'])
+            roles = LEGACY_ATOMS.get(name, {}) if owner_mode == 'cationize' else {}
+            if spec['context'] != 'n_terminal':
+                ET.SubElement(r, 'ExternalBond', atomName=roles.get('N', 'N'))
+            if spec['context'] != 'c_terminal':
+                ET.SubElement(r, 'ExternalBond', atomName=roles.get('C', 'C'))
+            if spec['parent'] == 'CYX':
+                ET.SubElement(r, 'ExternalBond', atomName='SG')
+        return ET.tostring(root, encoding='unicode')
     count = 0
     for p in sorted(Path(folder).glob('*.lib')):
         if names is not None and p.stem not in names:

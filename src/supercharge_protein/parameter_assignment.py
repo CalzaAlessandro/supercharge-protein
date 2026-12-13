@@ -8,10 +8,59 @@ import xml.etree.ElementTree as E
 
 import numpy as np
 
-from .catalog import by_name, templates
+from .catalog import by_name, find_any
 from .forcefields import check_bonded_coverage, data_directory, load_forcefield, profile
 from .modes import infer_mode_from_library
 from .off import read_units
+from .resources import companion_parameters
+
+
+def _residue_template_owners(structure):
+    """Determine (owner_mode, name) for every modified residue in ``structure``.
+
+    Uses inter-residue peptide connectivity to disambiguate ASZ/GLZ
+    (n_terminal in anionize vs c_terminal in cationize) and rejects any
+    same-structure 3-letter name collision.
+    """
+    residues = list(structure.residues)
+    res_index = {id(r): idx for idx, r in enumerate(residues)}
+    has_prev = [False] * len(residues)
+    has_next = [False] * len(residues)
+    for bond in structure.bonds:
+        r1 = res_index[id(bond.atom1.residue)]
+        r2 = res_index[id(bond.atom2.residue)]
+        if r1 == r2:
+            continue
+        n1, n2 = bond.atom1.name.strip(), bond.atom2.name.strip()
+        if n1 in {'C', 'C2'} and n2 in {'N', 'N1'}:
+            has_next[r1] = True
+            has_prev[r2] = True
+        elif n1 in {'N', 'N1'} and n2 in {'C', 'C2'}:
+            has_prev[r1] = True
+            has_next[r2] = True
+    owners = {}
+    name_to_mode = {}
+    for idx, residue in enumerate(residues):
+        name = str(residue.name).strip()
+        matches = find_any(name)
+        if not matches:
+            continue
+        if len(matches) == 1:
+            owner_mode = matches[0][0]
+        else:
+            context = 'n_terminal' if not has_prev[idx] else ('c_terminal' if not has_next[idx] else 'internal')
+            by_ctx = [m for m, s in matches if s['context'] == context]
+            if len(by_ctx) != 1:
+                raise ValueError(f'Ambiguous residue template {name} in peptide context {context}')
+            owner_mode = by_ctx[0]
+        prev = name_to_mode.get(name)
+        if prev is not None and prev != owner_mode:
+            raise ValueError(
+                f'Residue name collision: {name} cannot represent both {prev} and {owner_mode} in one topology'
+            )
+        name_to_mode[name] = owner_mode
+        owners[idx] = (owner_mode, name)
+    return owners
 
 
 def _graph(structure):
@@ -67,7 +116,7 @@ def _expected_cmap(ff, topology, force_field, *, atom_types=None):
     return count
 
 
-def parameterize(structure, folder, force_field='ff14SB', implicit=False, names=None, *, mode=None):
+def parameterize(structure, folder, force_field='ff14SB', implicit=False, names=None, *, mode=None, extra_folder=None):
     """Return (ParmEd structure, OpenMM System), preserving graph and fitted q."""
     profile(force_field)
     import parmed
@@ -76,17 +125,42 @@ def parameterize(structure, folder, force_field='ff14SB', implicit=False, names=
     from parmed.tools.actions import changeRadii
 
     resolved_mode = infer_mode_from_library(folder) if mode is None else mode
-    known = {s['name'] for s in templates(resolved_mode)}
-    if names is None:
-        names = sorted({residue.name for residue in structure.residues} & known)
-    ff = load_forcefield(folder, force_field, implicit, names, mode=resolved_mode)
+    other_mode = 'anionize' if resolved_mode == 'cationize' else 'cationize'
+    owners = _residue_template_owners(structure)
+    used_modes = {owner_mode for owner_mode, _ in owners.values()}
+    has_other = other_mode in used_modes
+    resolved_extra = Path(extra_folder) if extra_folder is not None else (
+        companion_parameters(folder, resolved_mode) if has_other else None
+    )
+    if has_other and resolved_extra is None:
+        raise ValueError(f'Structure contains {other_mode} modified residues but no {other_mode} parameter library was found')
+    folders = {resolved_mode: Path(folder)}
+    if resolved_extra is not None:
+        folders[other_mode] = resolved_extra
+
+    if has_other:
+        sources = sorted(set(owners.values()))
+        if names is not None:
+            for name in names:
+                if (resolved_mode, name) not in sources and (other_mode, name) not in sources:
+                    sources.append((resolved_mode, name))
+        ff = load_forcefield(
+            folder, force_field, implicit, None,
+            mode=resolved_mode, extra_folder=resolved_extra, template_sources=sources,
+        )
+    else:
+        if names is None:
+            names = sorted({name for _, name in owners.values()})
+        ff = load_forcefield(folder, force_field, implicit, names, mode=resolved_mode)
     topology = structure.topology
     renamed, residue_templates = {}, {}
     if implicit:
-        for residue in topology.residues():
-            if residue.name not in known:
+        for idx, residue in enumerate(topology.residues()):
+            owner_entry = owners.get(idx)
+            if owner_entry is None:
                 continue
-            spec = by_name(residue.name, mode=resolved_mode)
+            owner_mode, _ = owner_entry
+            spec = by_name(residue.name, mode=owner_mode)
             renamed[residue] = residue.name
             residue_templates[residue] = residue.name
             residue.name = spec['parent']
@@ -110,16 +184,18 @@ def parameterize(structure, folder, force_field='ff14SB', implicit=False, names=
         raise ValueError('Parameter assignment changed atom identity or order')
     errors = []
     custom = 0
-    charges_by_name = {}
-    for residue in typed.residues:
-        if residue.name not in known:
+    charges_by_key = {}
+    for idx, residue in enumerate(typed.residues):
+        owner_entry = owners.get(idx)
+        if owner_entry is None:
             continue
+        owner_mode, name = owner_entry
         custom += 1
-        charges = charges_by_name.get(residue.name)
+        charges = charges_by_key.get(owner_entry)
         if charges is None:
-            unit_data = read_units(Path(folder) / (residue.name + '.lib'))[residue.name]
+            unit_data = read_units(folders[owner_mode] / (name + '.lib'))[name]
             charges = {a['name']: a['initial_template_charge_e'] for a in unit_data['atoms']}
-            charges_by_name[residue.name] = charges
+            charges_by_key[owner_entry] = charges
         if set(charges) != {a.name for a in residue.atoms}:
             raise ValueError('Custom template atom names differ after assignment')
         errors.extend(abs(a.charge - charges[a.name]) for a in residue.atoms)
@@ -135,6 +211,7 @@ def parameterize(structure, folder, force_field='ff14SB', implicit=False, names=
     typed._supercharge_atom_types = [template_types[i] for i in range(len(typed.atoms))]
     typed._supercharge_assignment = dict(
         mode=resolved_mode,
+        mixed=has_other,
         force_field=force_field,
         implicit_GBn2=bool(implicit),
         custom_residues=custom,

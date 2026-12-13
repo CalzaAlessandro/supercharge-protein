@@ -11,7 +11,7 @@ import sys
 from .electrostatics import APBSConfig
 from .modes import VALID_MODES, mode_spec, normalize_mode
 from .resources import default_parameters
-from .workflow import WorkflowConfig, run
+from .workflow import MixConfig, WorkflowConfig, run, run_mix
 
 LOG = logging.getLogger(__name__)
 _CHOICES = {
@@ -133,6 +133,82 @@ def _add_run_arguments(execute, *, fixed_mode: str | None = None):
     adv_group.add_argument('--beam-width', type=int, default=8, help='Steric rotamer beam-search width')
 
 
+def _add_mix_arguments(mix):
+    io_group = mix.add_argument_group('Inputs and outputs')
+    source = io_group.add_mutually_exclusive_group()
+    source.add_argument('--pdb', type=Path, help='Native PDB with complete heavy atoms and explicit histidine states')
+    source.add_argument('--topology', type=Path, help='Prepared protein-only topology (.parm7/.prmtop, .top, .psf or .xml)')
+    io_group.add_argument('--coordinates', type=Path, help='Coordinates matching --topology, required with --topology')
+    io_group.add_argument('--output', type=Path, required=True, help='New output directory or the same verified mixed run to resume')
+    io_group.add_argument('--cationize', type=str, required=True, metavar='PCT',
+                          help='Target percentage of eligible carboxyl groups to cationize (0..100)')
+    io_group.add_argument('--anionize', type=str, required=True, metavar='PCT',
+                          help='Target percentage of eligible amine groups to anionize (0..100)')
+    io_group.add_argument('--order', choices=['cationize-first', 'anionize-first'], default='cationize-first',
+                          help='Sequential order of the two modification stages')
+    io_group.add_argument('--formats', nargs='+', choices=['amber', 'openmm', 'gromacs'], default=['amber'],
+                          help='Physical parameter exports; PDB and OpenMM XML/JSON checkpoints are always retained')
+    io_group.add_argument('--cationize-parameters', type=Path, default=None,
+                          help='Custom cationization residue library directory (default: bundled)')
+    io_group.add_argument('--anionize-parameters', type=Path, default=None,
+                          help='Custom anionization residue library directory (default: bundled)')
+
+    core_group = mix.add_argument_group('Core scientific settings')
+    core_group.add_argument('--force-field', choices=_CHOICES['force_field'],
+                            help='Protein force field (default: ff14SB or saved preference)')
+    core_group.add_argument('--protonation', choices=['propka', 'fixed'], default='propka',
+                            help='Native protonation checks at baseline and each step (both +1 ammonium and -1 carboxylate held fixed)')
+    core_group.add_argument('--ph', type=float, default=7.4, help='PROPKA pH')
+    core_group.add_argument('--engine', choices=_CHOICES['engine'],
+                            help='Minimization engine (default: openmm; amber/sander/pmemd require AmberTools/Amber)')
+    core_group.add_argument('--restraint-atoms', choices=['backbone', 'heavy'], default='backbone',
+                            help='Restrained native atoms: backbone (MD default) or heavy (anchors crystal native heavy atoms)')
+    core_group.add_argument('--solver', choices=_CHOICES['solver'],
+                            help='Electrostatic potential model for the cationize stage (default: coulomb)')
+
+    perf_group = mix.add_argument_group('Performance and execution control')
+    perf_group.add_argument('--platform', choices=['auto', 'CPU', 'CUDA', 'OpenCL', 'Reference'], default='auto',
+                            help='OpenMM platform; auto picks CUDA, then OpenCL, then CPU')
+    perf_group.add_argument('--threads', type=_parse_threads, default='auto',
+                            help='OpenMM CPU threads (auto uses up to 8 cores on CPU or 1 alongside GPU)')
+    perf_group.add_argument('--relaxed-ranking', action=argparse.BooleanOptionalAction, default=False,
+                            help='Rank every step on the minimized structure instead of planning on the stage input')
+    perf_group.add_argument('--cationize-site-order', type=Path, default=None,
+                            help='Optional custom site order file for the cationization stage')
+    perf_group.add_argument('--anionize-site-order', type=Path, default=None,
+                            help='Optional custom site order file for the anionization stage')
+    perf_group.add_argument('--export-every-step', action=argparse.BooleanOptionalAction, default=False,
+                            help='Export and round-trip validate every substitution step')
+    perf_group.add_argument('--verbose', action='store_true', help='Enable debug logging')
+
+    adv_group = mix.add_argument_group('Advanced physics, ranking, and restraint options')
+    adv_group.add_argument('--cationize-probe-radius', type=float, default=None,
+                           help='Probe radius for cationize stage in Å (default: 1.369 Å)')
+    adv_group.add_argument('--anionize-probe-radius', type=float, default=None,
+                           help='Probe radius for anionize stage in Å (default: 1.4 Å)')
+    adv_group.add_argument('--sampling-spacing', '--grid-spacing', type=float, default=1.0,
+                           help='Lattice spacing inside candidate sampling spheres in Å')
+    adv_group.add_argument('--sphere-radius', type=float, default=5.0,
+                           help='Sampling sphere radius around candidate groups in Å')
+    adv_group.add_argument('--temperature', type=float, default=298.0, help='Electrostatic temperature in K (cationize stage)')
+    adv_group.add_argument('--solvent-dielectric', type=float, default=78.5, help='Solvent relative permittivity (cationize stage)')
+    adv_group.add_argument('--salt', type=float, default=0.15, help='Symmetric monovalent salt concentration in M (cationize stage)')
+    adv_group.add_argument('--solute-dielectric', type=float, default=2.0, help='PB solute dielectric (apbs/pbsa)')
+    adv_group.add_argument('--pb-ion-radius', type=float, default=2.0, help='PB electrolyte ion exclusion radius in Å')
+    adv_group.add_argument('--pb-spacing', type=float, default=0.75, help='Maximum PB fine-grid spacing in Å')
+    adv_group.add_argument('--apbs', help='Explicit APBS executable path or name')
+    adv_group.add_argument('--pbsa', help='Explicit Amber PBSA executable path or name')
+    adv_group.add_argument('--pbsa-nonlinear', action=argparse.BooleanOptionalAction, default=False,
+                           help='PBSA only: nonlinear PB solver instead of linear ICCG')
+    adv_group.add_argument('--keep-maps', action=argparse.BooleanOptionalAction, default=False,
+                           help='Retain per-step APBS/PBSA DX potential maps')
+    adv_group.add_argument('--engine-executable', help='Explicit serial sander or pmemd executable')
+    adv_group.add_argument('--restraint', type=float, default=10.0, help='Harmonic position restraint in kcal/(mol Å²)')
+    adv_group.add_argument('--tolerance', type=float, default=0.1, help='Minimization RMS force tolerance in kcal/(mol Å)')
+    adv_group.add_argument('--max-iterations', type=int, default=20000, help='Maximum minimizer iterations')
+    adv_group.add_argument('--beam-width', type=int, default=8, help='Steric rotamer beam-search width')
+
+
 def parser(*, prog: str = 'supercharge-protein', default_mode: str | None = None):
     command = argparse.ArgumentParser(
         prog=prog,
@@ -184,6 +260,18 @@ def parser(*, prog: str = 'supercharge-protein', default_mode: str | None = None
         sub = subcommands.add_parser(subname, help=help_text, formatter_class=argparse.ArgumentDefaultsHelpFormatter)
         _add_run_arguments(sub, fixed_mode=fixed_mode)
         run_parsers[subname] = sub
+    mix = subcommands.add_parser(
+        'mix',
+        help='Combine cationization and anionization sequentially (computational ampholytic / charge-patterned models)',
+        description=(
+            'Apply both cationization (+2 e/site on native carboxyls) and anionization (-2 e/site on native amines) '
+            'sequentially to one protein. Note: EDC/ethylenediamine and succinic anhydride are not mutually orthogonal '
+            'in a one-pot wet-lab reaction; stage-1 modified residues and introduced arms are locked in silico so '
+            'stage 2 acts strictly on remaining unmodified native sites.'
+        ),
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    _add_mix_arguments(mix)
     command.run_parsers = run_parsers
     command.run_parser = run_parsers['run']
     return command
@@ -360,6 +448,99 @@ def main(argv=None, *, prog: str = 'supercharge-protein', default_mode: str | No
             logging.error('%s', exc)
             return 1
         logging.info('Parameterization complete (%s): %s', result['mode'], ', '.join(result['completed']))
+        return 0
+
+    if args.command == 'mix':
+        if (args.pdb is None) == (args.topology is None):
+            command.error('supply exactly one of --pdb or --topology')
+        if args.topology is not None and args.coordinates is None:
+            command.error('--coordinates is required with --topology')
+        if args.pdb is not None and args.coordinates is not None:
+            command.error('--coordinates is only valid with --topology')
+        logging.basicConfig(
+            level=logging.DEBUG if args.verbose else logging.WARNING,
+            format='%(levelname)s: %(message)s',
+        )
+        logging.getLogger().setLevel(logging.DEBUG if args.verbose else logging.WARNING)
+        logging.getLogger('supercharge_protein').setLevel(logging.DEBUG if args.verbose else logging.INFO)
+        try:
+            from .dependencies import find_executable
+
+            settings = installed_settings()
+            project = _project_root(settings)
+            field = args.force_field or settings.get('force_field', 'ff14SB')
+            engine = args.engine or settings.get('engine', 'openmm')
+            solver = args.solver or settings.get('solver', 'coulomb')
+            binary = (args.apbs if solver == 'apbs' else args.pbsa) if solver != 'coulomb' else 'not-used'
+            if solver != 'coulomb':
+                binary = binary or find_executable(solver, project)
+                saved = settings.get('executables', {}).get(solver)
+                if not binary and saved and Path(saved).is_file():
+                    binary = saved
+                if not binary:
+                    raise ValueError(
+                        f'{solver.upper()} was not found; install it separately or provide --{solver} /path/to/{solver}'
+                    )
+            apbs = APBSConfig(
+                executable=binary, temperature_K=args.temperature,
+                solute_dielectric=args.solute_dielectric, solvent_dielectric=args.solvent_dielectric,
+                salt_M=args.salt, ion_radius_A=args.pb_ion_radius, spacing_A=args.pb_spacing,
+            )
+            formats = tuple(dict.fromkeys(args.formats))
+            platform = _resolve_platform(args.platform, args.output) if engine == 'openmm' else 'CPU'
+            threads = _resolve_threads(args.threads, platform, args.output) if engine == 'openmm' else 1
+            cat_params = args.cationize_parameters or default_parameters('cationize')
+            ani_params = args.anionize_parameters or default_parameters('anionize')
+            LOG.info(
+                'Mixed run settings (%s): cationize=%s%%, anionize=%s%%; engine=%s (%s, %d threads); solver=%s; force field=%s; restraints=%s',
+                args.order, args.cationize, args.anionize, engine, platform, threads, solver, field, args.restraint_atoms,
+            )
+            mix_cfg = MixConfig(
+                output_dir=args.output,
+                cationize_percent=args.cationize,
+                anionize_percent=args.anionize,
+                cationize_parameters_dir=cat_params,
+                anionize_parameters_dir=ani_params,
+                order=args.order,
+                apbs=apbs,
+                topology_path=args.topology,
+                coordinates_path=args.coordinates,
+                pdb_path=args.pdb,
+                cationize_probe_radius_A=args.cationize_probe_radius,
+                anionize_probe_radius_A=args.anionize_probe_radius,
+                sampling_spacing_A=args.sampling_spacing,
+                keep_maps=args.keep_maps,
+                platform=platform,
+                restraint_kcal_A2=args.restraint,
+                restraint_atoms=args.restraint_atoms,
+                tolerance_kcal_A=args.tolerance,
+                max_iterations=args.max_iterations,
+                beam_width=args.beam_width,
+                force_field=field,
+                engine=engine,
+                engine_executable=args.engine_executable,
+                solver=solver,
+                pbsa_nonlinear=args.pbsa_nonlinear,
+                protonation=args.protonation,
+                pH=args.ph,
+                formats=formats,
+                sphere_radius_A=args.sphere_radius,
+                threads=threads,
+                export_every_step=args.export_every_step,
+                cationize_site_order_path=args.cationize_site_order,
+                anionize_site_order_path=args.anionize_site_order,
+                relaxed_ranking=args.relaxed_ranking,
+            )
+            result = run_mix(mix_cfg)
+        except (ValueError, RuntimeError, OSError, ImportError) as exc:
+            logging.error('%s', exc)
+            return 1
+        LOG.info(
+            'Complete [mixed/%s]: %d/%d carboxyls cationized, %d/%d amines anionized (charge %.1f -> %.1f e); stages %s',
+            result['order'], result['cationized_groups'], result['total_carboxyl_groups'],
+            result['anionized_groups'], result['total_amine_groups'],
+            result['native_charge_e'], result['final_charge_e'], ', '.join(result['stages']),
+        )
         return 0
 
     if args.init_config is not None:

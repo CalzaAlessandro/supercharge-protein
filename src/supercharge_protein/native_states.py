@@ -95,7 +95,7 @@ def supported_native_contexts(force_field='ff14SB'):
                     if prefix + state in names] for state in SUPPORTED_NATIVE_STATES}
 
 
-def apply_native_states(structure, changes, parameters_dir, force_field='ff14SB', *, mode=None):
+def apply_native_states(structure, changes, parameters_dir, force_field='ff14SB', *, mode=None, extra_folder=None):
     """Return (typed ParmEd structure, OpenMM System, validated change record)."""
     import numpy as np
     import parmed
@@ -203,7 +203,10 @@ def apply_native_states(structure, changes, parameters_dir, force_field='ff14SB'
         if not np.allclose(xyz, old_xyz[index], rtol=0, atol=1e-10):
             raise UnsupportedNativeState(f'Hydrogen placement moved an existing atom: {key}')
         atom.xx, atom.xy, atom.xz = old_xyz[index]
-    typed, system = parameterize(rebuilt, parameters_dir, force_field=force_field, implicit=False)
+    typed, system = parameterize(
+        rebuilt, parameters_dir, force_field=force_field, implicit=False,
+        mode=resolved_mode, extra_folder=extra_folder,
+    )
     typed_keys = keys(typed)
 
     def heavy_graph(s):
@@ -226,10 +229,12 @@ def apply_native_states(structure, changes, parameters_dir, force_field='ff14SB'
         raise UnsupportedNativeState(f'Native-state charge change is {observed_delta:+.6f} e; expected {plan["expected_charge_change_e"]:+d} e')
     _, after_mapping = prepare_input(typed, mode=resolved_mode)
     group_key = spec_mode.fixed_group_key
-    original_groups = {(a['residue_ordinal'], a['atom'], a['fixed_charge_e']) for a in before_mapping[group_key]}
-    final_groups = {(a['residue_ordinal'], a['atom'], a['fixed_charge_e']) for a in after_mapping[group_key]}
-    if final_groups != original_groups:
-        raise UnsupportedNativeState(f'{spec_mode.fixed_group_label.capitalize()} changed during native-state rebuilding')
+    for check_key in ('introduced_amines', 'introduced_carboxylates'):
+        before_groups = {(a['residue_ordinal'], a['atom'], a['fixed_charge_e']) for a in before_mapping.get(check_key, [])}
+        after_groups = {(a['residue_ordinal'], a['atom'], a['fixed_charge_e']) for a in after_mapping.get(check_key, [])}
+        if after_groups != before_groups:
+            raise UnsupportedNativeState(f'Introduced groups ({check_key}) changed during native-state rebuilding')
+    final_groups = {(a['residue_ordinal'], a['atom'], a['fixed_charge_e']) for a in after_mapping.get(group_key, [])}
     retained_key = 'introduced_ammonium_groups_retained' if resolved_mode == 'cationize' else 'introduced_carboxylate_groups_retained'
     record = dict(
         plan, force_field=force_field, mode=resolved_mode, source_charge_e=source_charge, final_charge_e=final_charge,

@@ -58,10 +58,14 @@ def prepare_input(structure, *, mode=None):
     for a, b in info.bonds:
         graph[a].add(b)
         graph[b].add(a)
-    lines, mapping, expected, introduced_rows, nterms, heavy_keys, atom_mapping = [], [], [], [], [], {}, []
-    known = {s['name']: s for s in templates(resolved_mode)}
+    lines, mapping, expected, introduced_amines, introduced_carboxylates, nterms, heavy_keys, atom_mapping = [], [], [], [], [], [], {}, []
+    known_by_mode = {
+        m: {s['name']: s for s in templates(m)}
+        for m in ('cationize', 'anionize')
+    }
     for r in info.residues:
-        spec = known.get(r.canonical_name)
+        res_mode = r.source_mode or (resolved_mode if r.modified_groups else None)
+        spec = known_by_mode[res_mode].get(r.canonical_name) if res_mode else None
         if r.modified_groups and spec is None:
             raise ProtonationError(f'Unknown modified template at residue ordinal {r.ordinal}: {r.canonical_name}')
         row = dict(
@@ -69,13 +73,15 @@ def prepare_input(structure, *, mode=None):
             original_id=r.original_id, source_state=r.canonical_name,
             native_state=r.parent if r.modified_groups else r.canonical_name,
             context=r.context, modified_groups=list(r.modified_groups), modified_residue=bool(r.modified_groups),
+            source_mode=res_mode,
             mapped_chain_id=chain_ids[r.chain_ordinal - 1],
         )
         mapping.append(row)
         native_inverse = {actual: native for native, actual in r.native_atom_names.items()}
         backbone = {r.native_atom_indices[n] for n in ('N', 'CA', 'C', 'O', 'OXT') if n in r.native_atom_indices}
         introduced = {}
-        if resolved_mode == 'cationize':
+        added_names = set()
+        if res_mode == 'cationize' and r.modified_groups:
             reused_fragments = {
                 'ASL': {'N2', 'C5', 'C6', 'N3'}, 'NSL': {'N2', 'C5', 'C6', 'N3'},
                 'GLS': {'N2', 'C6', 'C7', 'N3'}, 'LCL': {'N2', 'C3', 'C4', 'N3'},
@@ -94,10 +100,10 @@ def prepare_input(structure, *, mode=None):
                 heavy_neighbors = [j for j in graph[i] if atoms[j].atomic_number != 1]
                 if len(hydrogen_neighbors) != 3 or len(heavy_neighbors) != 1 or atoms[heavy_neighbors[0]].atomic_number != 6:
                     raise ProtonationError(f'Added amine {r.ordinal}:{name} must retain one carbon bond and three hydrogens (+1 ammonium invariant)')
-                introduced[i] = group
-                introduced_rows.append(dict(residue_ordinal=r.ordinal, atom=name, modified_group=group,
-                                            fixed_charge_e=1, chain_id=r.chain_id, original_id=r.original_id))
-        else:
+                introduced[i] = ('cationize', group)
+                introduced_amines.append(dict(residue_ordinal=r.ordinal, atom=name, modified_group=group,
+                                              fixed_charge_e=1, chain_id=r.chain_id, original_id=r.original_id))
+        elif res_mode == 'anionize' and r.modified_groups:
             added_names = {f'{prefix}{i}' for group in r.modified_groups
                            for prefix in ('S' if group == 'side' else 'T',) for i in range(1, 8)}
             for group in r.modified_groups:
@@ -111,9 +117,9 @@ def prepare_input(structure, *, mode=None):
                 carbons = [j for j in graph[i] if atoms[j].atomic_number == 6]
                 if hydrogen_neighbors or len(oxygens) != 2 or len(carbons) != 1 or any(len(graph[o]) != 1 for o in oxygens):
                     raise ProtonationError(f'Added carboxylate {r.ordinal}:{name} must have one carbon, two terminal oxygens and no hydrogen (-1 invariant)')
-                introduced[i] = group
-                introduced_rows.append(dict(residue_ordinal=r.ordinal, atom=name, modified_group=group,
-                                            fixed_charge_e=-1, chain_id=r.chain_id, original_id=r.original_id))
+                introduced[i] = ('anionize', group)
+                introduced_carboxylates.append(dict(residue_ordinal=r.ordinal, atom=name, modified_group=group,
+                                                    fixed_charge_e=-1, chain_id=r.chain_id, original_id=r.original_id))
 
         seen = set()
         for local_i, i in enumerate(r.atom_indices, 1):
@@ -135,13 +141,15 @@ def prepare_input(structure, *, mode=None):
             seen.add(name)
             atom_mapping.append(dict(residue_ordinal=r.ordinal, atom_index=i, source_atom=original_name, propka_atom=name, element=element))
             if i in introduced:
-                next(entry for entry in introduced_rows if entry['residue_ordinal'] == r.ordinal and entry['atom'] == original_name)['propka_atom'] = name
-            if resolved_mode == 'cationize':
-                native_atom = i in backbone or (original_name not in added_names and 'side' not in r.modified_groups)
-            else:
+                kind_mode, _ = introduced[i]
+                target_rows = introduced_amines if kind_mode == 'cationize' else introduced_carboxylates
+                next(entry for entry in target_rows if entry['residue_ordinal'] == r.ordinal and entry['atom'] == original_name)['propka_atom'] = name
+            if res_mode == 'anionize':
                 acylated_nitrogen = 'terminal' in r.modified_groups and i == r.native_atom_indices['N']
                 native_atom = ((i in backbone and not acylated_nitrogen)
                                or (original_name not in added_names and 'side' not in r.modified_groups and not acylated_nitrogen))
+            else:
+                native_atom = i in backbone or (original_name not in added_names and 'side' not in r.modified_groups)
             if i in introduced:
                 native_atom = False
             record = 'ATOM  ' if native_atom else 'HETATM'
@@ -149,7 +157,7 @@ def prepare_input(structure, *, mode=None):
             if native_atom and 'side' in r.modified_groups:
                 resname = 'ALA'
             if r.context == 'n_terminal' and i == r.native_atom_indices['N']:
-                if resolved_mode == 'cationize' or 'terminal' not in r.modified_groups:
+                if not (res_mode == 'anionize' and 'terminal' in r.modified_groups):
                     nterms.append(dict(residue_ordinal=r.ordinal, atom=name, source_atom=original_name, held=True))
             try:
                 xyz = [float(x) for x in info.coordinates[i]]
@@ -169,12 +177,20 @@ def prepare_input(structure, *, mode=None):
         if a in heavy_keys and b in heavy_keys:
             expected.append(sorted([list(heavy_keys[a]), list(heavy_keys[b])]))
     text = '\n'.join(lines) + '\nEND\n'
+    has_mixed = bool(introduced_amines and introduced_carboxylates)
     group_key = 'introduced_amines' if resolved_mode == 'cationize' else 'introduced_carboxylates'
+    primary_rows = introduced_amines if resolved_mode == 'cationize' else introduced_carboxylates
     manifest = dict(
         mode=resolved_mode, residues=mapping, atom_mapping=atom_mapping,
-        **{group_key: introduced_rows}, native_n_termini=nterms,
+        **{group_key: primary_rows}, native_n_termini=nterms,
         expected_heavy_bonds=sorted(expected), expected_heavy_atoms=sorted([list(v) for v in heavy_keys.values()]),
     )
+    if introduced_amines and 'introduced_amines' not in manifest:
+        manifest['introduced_amines'] = introduced_amines
+    if introduced_carboxylates and 'introduced_carboxylates' not in manifest:
+        manifest['introduced_carboxylates'] = introduced_carboxylates
+    if has_mixed:
+        manifest['has_mixed_modifications'] = True
     digest = dict(pdb=text, mapping=mapping, graph=manifest['expected_heavy_bonds'])
     manifest['structure_sha256'] = hashlib.sha256(json.dumps(digest, sort_keys=True).encode()).hexdigest()
     return text, manifest
@@ -262,13 +278,17 @@ def calculate(structure, output_dir, *, pH=7.4, fixed=False, mode=None):
                     f'{_describe_bonds(differences, mapping, info_atoms)} '
                     'Fix the contacts or connectivity in the input structure.'
                 )
-            introduced_set = {(a['residue_ordinal'], a['propka_atom']) for a in mapping[group_key]}
-            expected_type = 'N31' if is_cat else 'OCO'
-            recognized = {(g.atom.res_num, g.atom.name) for g in conf.groups
-                          if g.type == expected_type and (g.atom.res_num, g.atom.name) in introduced_set}
-            if recognized != introduced_set:
-                kind = 'generic primary amines' if is_cat else 'generic carboxylic acids'
-                raise ProtonationError(f'PROPKA failed to recognize introduced {kind}: {sorted(introduced_set - recognized)}')
+            amines_set = {(a['residue_ordinal'], a['propka_atom']) for a in mapping.get('introduced_amines', [])}
+            carboxylates_set = {(a['residue_ordinal'], a['propka_atom']) for a in mapping.get('introduced_carboxylates', [])}
+            recognized_amines = {(g.atom.res_num, g.atom.name) for g in conf.groups
+                                 if g.type == 'N31' and (g.atom.res_num, g.atom.name) in amines_set}
+            if recognized_amines != amines_set:
+                raise ProtonationError(f'PROPKA failed to recognize introduced generic primary amines: {sorted(amines_set - recognized_amines)}')
+            recognized_carboxylates = {(g.atom.res_num, g.atom.name) for g in conf.groups
+                                       if g.type == 'OCO' and (g.atom.res_num, g.atom.name) in carboxylates_set}
+            if recognized_carboxylates != carboxylates_set:
+                raise ProtonationError(f'PROPKA failed to recognize introduced generic carboxylic acids: {sorted(carboxylates_set - recognized_carboxylates)}')
+            recognized = recognized_amines if is_cat else recognized_carboxylates
             nterms = {(r['residue_ordinal'], r['atom']) for r in mapping['native_n_termini']}
             actual_nterms = {(g.atom.res_num, g.atom.name) for g in conf.groups if g.type == 'N+'}
             if actual_nterms != nterms:
@@ -276,13 +296,19 @@ def calculate(structure, output_dir, *, pH=7.4, fixed=False, mode=None):
             expected_native = set()
             for r in mapping['residues']:
                 parent = _ALIASES.get(r['native_state'], r['native_state'])
-                if is_cat:
+                rmode = r.get('source_mode')
+                if rmode == 'cationize':
                     if parent in {'ASP', 'GLU', 'HIS', 'CYS', 'TYR', 'LYS', 'ARG'} and not (parent in {'ASP', 'GLU'} and 'side' in r['modified_groups']):
                         expected_native.add((r['residue_ordinal'], parent))
                     if r['context'] == 'c_terminal' and 'terminal' not in r['modified_groups']:
                         expected_native.add((r['residue_ordinal'], 'C-'))
-                else:
+                elif rmode == 'anionize':
                     if parent in {'ASP', 'GLU', 'HIS', 'CYS', 'TYR', 'LYS', 'ARG'} and not (parent == 'LYS' and 'side' in r['modified_groups']):
+                        expected_native.add((r['residue_ordinal'], parent))
+                    if r['context'] == 'c_terminal':
+                        expected_native.add((r['residue_ordinal'], 'C-'))
+                else:
+                    if parent in {'ASP', 'GLU', 'HIS', 'CYS', 'TYR', 'LYS', 'ARG'}:
                         expected_native.add((r['residue_ordinal'], parent))
                     if r['context'] == 'c_terminal':
                         expected_native.add((r['residue_ordinal'], 'C-'))
@@ -291,31 +317,47 @@ def calculate(structure, output_dir, *, pH=7.4, fixed=False, mode=None):
                 raise ProtonationError(f'PROPKA failed to recognize native ionizable groups: {sorted(expected_native - observed_native)}')
             if fixed:
                 for g in conf.groups:
-                    if (g.atom.res_num, g.atom.name) in introduced_set:
+                    key_pos = (g.atom.res_num, g.atom.name)
+                    if key_pos in amines_set:
                         for a in g.interaction_atoms_for_acids + g.interaction_atoms_for_bases:
-                            if is_cat:
-                                if a.element == 'H':
-                                    a.group_type = None
-                            elif a is not g.atom:
+                            if a.element == 'H':
                                 a.group_type = None
-                        g.type, g.residue_type = 'ION', ('1P' if is_cat else '1N')
+                        g.type, g.residue_type = 'ION', '1P'
                         g.titratable = g.model_pka_set = False
                         g.model_pka = 0.0
-                        g.charge = 1 if is_cat else -1
+                        g.charge = 1
+                        g.interaction_atoms_for_acids = g.interaction_atoms_for_bases = [g.atom]
+                        g.atom.group_type = 'ION'
+                    elif key_pos in carboxylates_set:
+                        for a in g.interaction_atoms_for_acids + g.interaction_atoms_for_bases:
+                            if a is not g.atom:
+                                a.group_type = None
+                        g.type, g.residue_type = 'ION', '1N'
+                        g.titratable = g.model_pka_set = False
+                        g.model_pka = 0.0
+                        g.charge = -1
                         g.interaction_atoms_for_acids = g.interaction_atoms_for_bases = [g.atom]
                         g.atom.group_type = 'ION'
             mol.calculate_pka()
         by_ordinal = {r['residue_ordinal']: r for r in mapping['residues']}
         rows = []
         original_atoms = {(a['residue_ordinal'], a['propka_atom']): a['source_atom'] for a in mapping['atom_mapping']}
+        has_both = bool(amines_set and carboxylates_set)
         for g in mol.conformations['AVR'].groups:
             if not g.titratable or g.atom.cysteine_bridge:
                 continue
+            key_pos = (g.atom.res_num, g.atom.name)
+            in_amines = key_pos in amines_set
+            in_carboxylates = key_pos in carboxylates_set
             row = dict(
                 by_ordinal[g.atom.res_num], group=g.residue_type.strip(), atom=g.atom.name,
                 pKa=float(g.pka_value), source_atom=original_atoms[g.atom.res_num, g.atom.name],
-                **{flag_key: (g.atom.res_num, g.atom.name) in introduced_set},
+                **{flag_key: in_amines if is_cat else in_carboxylates},
             )
+            if in_amines:
+                row['introduced_amine'] = True
+            if in_carboxylates:
+                row['introduced_carboxylate'] = True
             if not math.isfinite(row['pKa']):
                 raise ProtonationError('PROPKA produced a nonfinite pKa')
             row['protonated_fraction_HH'] = 1 / (1 + 10 ** max(-100, min(100, pH - row['pKa'])))
@@ -326,7 +368,16 @@ def calculate(structure, output_dir, *, pH=7.4, fixed=False, mode=None):
             heavy_bonds=len(expected),
             **{group_key: mapping[group_key]},
         )
-        if is_cat:
+        if 'introduced_amines' in mapping and 'introduced_amines' not in summary:
+            summary['introduced_amines'] = mapping['introduced_amines']
+        if 'introduced_carboxylates' in mapping and 'introduced_carboxylates' not in summary:
+            summary['introduced_carboxylates'] = mapping['introduced_carboxylates']
+        if has_both:
+            model_desc = (
+                'Permanent +1 (ammonium) and -1 (carboxylate) ion-centre sensitivity control; introduced H-bond/titration terms omitted'
+                if fixed else 'Standard generic primary-amine (N31) and carboxylic-acid (OCO) models'
+            )
+        elif is_cat:
             model_desc = 'Permanent +1 ion-centre sensitivity control; amine H-bond/titration terms omitted' if fixed else 'Standard generic primary-amine N31 model'
         else:
             model_desc = 'Permanent -1 ion-centre sensitivity control; carboxylate H-bond/titration terms omitted' if fixed else 'Standard generic carboxylic-acid OCO model'
@@ -336,9 +387,14 @@ def calculate(structure, output_dir, *, pH=7.4, fixed=False, mode=None):
             mapping_summary=summary, predictions=rows,
             exact_heavy_graph_match=True, heavy_bonds=len(expected),
             **{rec_key: len(recognized), fix_key: fixed},
+            recognized_total_introduced=len(recognized_amines) + len(recognized_carboxylates),
             model=model_desc,
             limitations='Single-structure empirical diagnostics; RESP charges are not PROPKA inputs; modified-group model has not been experimentally calibrated.',
         )
+        if recognized_amines and 'recognized_added_amines' not in disk_result:
+            disk_result['recognized_added_amines'] = len(recognized_amines)
+        if recognized_carboxylates and 'recognized_added_carboxylates' not in disk_result:
+            disk_result['recognized_added_carboxylates'] = len(recognized_carboxylates)
         _json(out / 'PROPKA_COMPLETE.json', disk_result)
         return dict(disk_result, mapping=mapping)
     except Exception as exc:
@@ -367,10 +423,13 @@ def assess_predictions(standard, fixed, previous_proposals=None, *, pH=7.4, supp
     def key(r):
         return r['residue_ordinal'], r['group'].strip(), r['atom']
 
+    def _is_introduced(r):
+        return bool(r.get(flag_key) or r.get('introduced_amine') or r.get('introduced_carboxylate'))
+
     if len({key(r) for r in standard}) != len(standard) or len({key(r) for r in fixed}) != len(fixed):
         raise ProtonationError('Duplicate PROPKA group identity in model control')
-    standard_native = {key(r) for r in standard if not r.get(flag_key)}
-    fixed_native = {key(r) for r in fixed if not r.get(flag_key)}
+    standard_native = {key(r) for r in standard if not _is_introduced(r)}
+    fixed_native = {key(r) for r in fixed if not _is_introduced(r)}
     if standard_native != fixed_native:
         raise ProtonationError('Native group identities differ between PROPKA model controls')
     lookup = {key(r): r for r in fixed}
@@ -380,9 +439,14 @@ def assess_predictions(standard, fixed, previous_proposals=None, *, pH=7.4, supp
         state = r.get('native_state', r['source_state'])
         d = {k: r.get(k) for k in ('residue_ordinal', 'chain_id', 'chain_ordinal', 'original_id', 'source_state')}
         d.update(group=group, atom=r['atom'], pKa_standard=float(r['pKa']), target_state=None)
-        if r.get(flag_key) or group in {'N+', 'C-'}:
-            held_msg = ('Introduced amines remain +1; supplied native N/C terminal states are held.' if is_cat
-                        else 'Introduced succinyl carboxylates remain -1; supplied native N/C terminal states are held.')
+        if _is_introduced(r) or group in {'N+', 'C-'}:
+            if r.get('introduced_amine'):
+                held_msg = 'Introduced amines remain +1; supplied native N/C terminal states are held.'
+            elif r.get('introduced_carboxylate'):
+                held_msg = 'Introduced succinyl carboxylates remain -1; supplied native N/C terminal states are held.'
+            else:
+                held_msg = ('Introduced amines remain +1; supplied native N/C terminal states are held.' if is_cat
+                            else 'Introduced succinyl carboxylates remain -1; supplied native N/C terminal states are held.')
             d.update(status='held_fixed_group', reason=held_msg)
             decisions.append(d)
             continue
@@ -453,7 +517,7 @@ def audit(structure, output_dir, previous_proposals=None, pH=7.4, *, supported_n
     group_key = 'introduced_amines' if is_cat else 'introduced_carboxylates'
     charge_key = 'introduced_amine_charge_e' if is_cat else 'introduced_carboxylate_charge_e'
     control_fields = ('propka_version', 'exact_heavy_graph_match', rec_key, 'model', 'limitations')
-    if standard[rec_key] == 0:
+    if standard.get('recognized_total_introduced', standard[rec_key]) == 0:
         fixed = standard
         fixed_control = {f: standard[f] for f in control_fields}
         noun = 'amines' if is_cat else 'carboxylates'

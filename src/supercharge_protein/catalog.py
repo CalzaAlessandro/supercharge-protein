@@ -113,3 +113,27 @@ def find_any(name: str) -> list[tuple[str, dict]]:
             if item['name'] == name:
                 matches.append((mode, item))
     return matches
+
+
+def resolve_by_name_and_context(
+    name: str,
+    context: str | None = None,
+    preferred_mode: str | None = None,
+) -> tuple[str, dict] | None:
+    """Resolve a modified residue name across both catalogs, using context to disambiguate ASZ/GLZ."""
+    matches = find_any(name)
+    if not matches:
+        return None
+    if len(matches) == 1:
+        return matches[0]
+    if context is not None:
+        by_ctx = [(mode, item) for mode, item in matches if item['context'] == context]
+        if len(by_ctx) == 1:
+            return by_ctx[0]
+        return None
+    if preferred_mode is not None:
+        normalized = normalize_mode(preferred_mode)
+        by_mode = [(mode, item) for mode, item in matches if mode == normalized]
+        if len(by_mode) == 1:
+            return by_mode[0]
+    return None

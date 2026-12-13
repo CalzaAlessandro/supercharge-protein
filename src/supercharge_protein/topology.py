@@ -60,6 +60,7 @@ class ResidueState:
     native_atom_indices: dict[str, int]
     native_atom_names: dict[str, str]
     source_spec: dict | None
+    source_mode: str | None = None
 
 
 @dataclass(frozen=True)
@@ -102,15 +103,23 @@ def _numeric_atoms(atoms, attribute, name, *, nonnegative=False):
 
 def _initial_states(residues, atom_indices, mode):
     supported_parents = {spec['parent'] for spec in catalog.templates(mode)} | set(_PARENT_ALIASES)
-    template_names = {spec['name'] for spec in catalog.templates(mode)}
     rows = []
     for ordinal, residue in enumerate(residues, 1):
         name = str(residue.name).strip()
         canonical = name
-        spec = catalog.by_name(canonical, mode=mode) if canonical in template_names else None
-        if spec is None and canonical not in supported_parents:
+        matches = catalog.find_any(canonical)
+        source_mode = None
+        spec = None
+        ambiguous_matches = None
+        if len(matches) == 1:
+            source_mode, spec = matches[0]
+        elif len(matches) > 1:
+            # ASZ/GLZ exist in both catalogs (c_terminal in cationize, n_terminal in anionize);
+            # both share the same parent and canonical backbone atom names, so chain context resolves them.
+            ambiguous_matches = matches
+        elif canonical not in supported_parents:
             raise UnsupportedTopology(f'Unsupported or nonprotein residue {name} at ordinal {ordinal}')
-        mapping = _REUSED_MAPS.get(spec.get('reused_from'), {}) if (spec and mode == 'cationize') else {}
+        mapping = _REUSED_MAPS.get(spec.get('reused_from'), {}) if (spec and source_mode == 'cationize') else {}
         inverse = {actual: native for native, actual in mapping.items()}
         indices, names = {}, {}
         for atom in residue.atoms:
@@ -122,11 +131,18 @@ def _initial_states(residues, atom_indices, mode):
             names[native] = actual
         if not _BACKBONE.difference({'OXT'}).issubset(indices):
             raise UnsupportedTopology(f'Incomplete protein backbone in residue ordinal {ordinal}')
+        parent = (
+            spec['parent'] if spec
+            else ambiguous_matches[0][1]['parent'] if ambiguous_matches
+            else _PARENT_ALIASES.get(canonical, canonical)
+        )
         rows.append(dict(
             input_name=name, canonical_name=canonical,
-            parent=spec['parent'] if spec else _PARENT_ALIASES.get(canonical, canonical),
+            parent=parent,
             modified_groups=tuple(spec['modified_groups']) if spec else (),
-            native_atom_indices=indices, native_atom_names=names, source_spec=spec,
+            native_atom_indices=indices, native_atom_names=names,
+            source_spec=spec, source_mode=source_mode,
+            ambiguous_matches=ambiguous_matches,
         ))
     return rows
 
@@ -322,19 +338,39 @@ def inspect_structure(structure, *, provenance: Mapping | None = None, mode: str
             context = 'n_terminal' if index == chain[0] else 'c_terminal' if index == chain[-1] else 'internal'
             chain_lookup[index] = (chain_number, label, context)
     states, candidates = [], []
+    # Resolve context-disambiguated templates (ASZ/GLZ) and verify no 3-letter name collision across modes.
+    seen_modified_modes: dict[str, str] = {}
+    for index, row in enumerate(rows):
+        ordinal = index + 1
+        _, _, context = chain_lookup[index]
+        if row['ambiguous_matches'] is not None:
+            resolved_match = [(m, s) for m, s in row['ambiguous_matches'] if s['context'] == context]
+            if len(resolved_match) != 1:
+                raise UnsupportedTopology(
+                    f'Modified residue {row["canonical_name"]} at ordinal {ordinal} contradicts peptide context {context}'
+                )
+            row['source_mode'], row['source_spec'] = resolved_match[0]
+            row['modified_groups'] = tuple(row['source_spec']['modified_groups'])
+        if row['source_spec'] is not None:
+            name = row['canonical_name']
+            prev_mode = seen_modified_modes.get(name)
+            if prev_mode is not None and prev_mode != row['source_mode']:
+                raise UnsupportedTopology(
+                    f'Residue name collision: {name} is used by both {prev_mode} and {row["source_mode"]} '
+                    f'in the same topology (N-terminal anionized {name} and C-terminal cationized {name} '
+                    'cannot coexist under one 3-letter PDB/OFF residue name)'
+                )
+            seen_modified_modes[name] = row['source_mode']
     for index, (residue, row) in enumerate(zip(residues, rows)):
         ordinal = index + 1
         chain_number, chain_id, context = chain_lookup[index]
         native = row['native_atom_indices']
         groups = set(row['modified_groups'])
+        source_mode = row['source_mode']
         if row['source_spec'] and row['source_spec']['context'] != context:
             raise UnsupportedTopology(f'Modified state context contradicts peptide bonds at residue ordinal {ordinal}')
-        if resolved_mode == 'cationize':
-            if 'OXT' in native and (context != 'c_terminal' or 'terminal' in groups):
-                raise UnsupportedTopology(f'Unexpected unmodified terminal oxygen at residue ordinal {ordinal}')
-        else:
-            if 'OXT' in native and context != 'c_terminal':
-                raise UnsupportedTopology(f'Unexpected unmodified terminal oxygen at residue ordinal {ordinal}')
+        if 'OXT' in native and (context != 'c_terminal' or (source_mode == 'cationize' and 'terminal' in groups)):
+            raise UnsupportedTopology(f'Unexpected unmodified terminal oxygen at residue ordinal {ordinal}')
         backbone = {native[name] for name in _BACKBONE if name in native}
         protected.update(backbone)
         protected.update(neighbor for atom in backbone for neighbor in graph[atom]
@@ -346,9 +382,13 @@ def inspect_structure(structure, *, provenance: Mapping | None = None, mode: str
             chain_id=chain_id, chain_ordinal=chain_number, original_id=original,
             atom_indices=tuple(atom_indices[id(atom)] for atom in residue.atoms),
             native_atom_indices=dict(native), native_atom_names=dict(row['native_atom_names']),
-            source_spec=row['source_spec'],
+            source_spec=row['source_spec'], source_mode=source_mode,
         )
         states.append(state)
+        # Residues already modified by the opposite chemistry are locked against cross-modification
+        # (no doubly modified cross-chemistry QM template exists, and newly introduced tails do not cross-react).
+        if source_mode is not None and source_mode != resolved_mode:
+            continue
         if resolved_mode == 'cationize':
             remaining = []
             if state.parent in {'ASP', 'GLU'}:

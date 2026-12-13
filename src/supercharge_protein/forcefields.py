@@ -187,13 +187,16 @@ def append_frcmod_xml(root, bundle, native, *, include_nonbonded=True):
     return extra_types, extra_nb
 
 
-def custom_xml(folder, force_field, names=None, *, data_dir=None, mode=None):
+def custom_xml(folder, force_field, names=None, *, data_dir=None, mode=None, extra_folder=None, template_sources=None):
     from .catalog import by_name
     from .off import read_units
     from .topology import _REUSED_MAPS
 
     resolved_mode = infer_mode_from_library(folder) if mode is None else mode
-    spec_mode = mode_spec(resolved_mode)
+    other_mode = 'anionize' if resolved_mode == 'cationize' else 'cationize'
+    folders = {resolved_mode: Path(folder)}
+    if extra_folder is not None:
+        folders[other_mode] = Path(extra_folder)
     xml_path = Path(data_dir or data_directory()) / profile(force_field)['xml']
     stamp = os.stat(xml_path)
     native = _parsed_native_xml(os.fspath(xml_path), stamp.st_mtime_ns, stamp.st_size)
@@ -204,7 +207,16 @@ def custom_xml(folder, force_field, names=None, *, data_dir=None, mode=None):
     per_residue_charge = any(a.tag == 'UseAttributeFromResidue' and a.get('name') == 'charge' for a in nb)
     root = E.Element('ForceField')
     custom_types = E.SubElement(root, 'AtomTypes')
-    bundle = load_frcmod_bundle(folder)
+    bundle = {'MASS': [], 'BOND': [], 'ANGLE': [], 'DIHE': [], 'NONB': []}
+    seen_folders = set()
+    for path in folders.values():
+        resolved_path = path.resolve()
+        if resolved_path in seen_folders:
+            continue
+        seen_folders.add(resolved_path)
+        part = load_frcmod_bundle(resolved_path)
+        for key in bundle:
+            bundle[key].extend(part[key])
     extra_types, extra_nb = append_frcmod_xml(root, bundle, native, include_nonbonded=per_residue_charge)
     types.update(extra_types)
     residues = E.SubElement(root, 'Residues')
@@ -238,12 +250,9 @@ def custom_xml(folder, force_field, names=None, *, data_dir=None, mode=None):
                 return row
         raise ValueError('Missing native nonbonded definition for ' + type_name)
 
-    found = []
-    for library in sorted(Path(folder).glob('*.lib')):
-        name = library.stem
-        if names is not None and name not in names:
-            continue
-        spec = by_name(name, mode=resolved_mode)
+    def _emit_template(owner_mode, name, library):
+        spec_owner = mode_spec(owner_mode)
+        spec = by_name(name, mode=owner_mode)
         source_name = ('N' if spec['context'] == 'n_terminal' else 'C' if spec['context'] == 'c_terminal' else '') + spec['parent']
         cym_fallback = source_name not in templates and spec['parent'] == 'CYM'
         if cym_fallback:
@@ -251,11 +260,11 @@ def custom_xml(folder, force_field, names=None, *, data_dir=None, mode=None):
         if source_name not in templates:
             raise ValueError(f'{force_field}: native parent template {source_name} is unavailable')
         parent = templates[source_name]
-        mapping = _REUSED_MAPS.get(spec.get('reused_from'), {}) if resolved_mode == 'cationize' else {}
+        mapping = _REUSED_MAPS.get(spec.get('reused_from'), {}) if owner_mode == 'cationize' else {}
         inverse = {new: old for old, new in mapping.items()}
         unit = read_units(library)[name]
         residue = E.SubElement(residues, 'Residue', name=name)
-        if resolved_mode == 'anionize':
+        if owner_mode == 'anionize':
             changed = (
                 ({'NZ', 'CB', 'CG', 'CD', 'CE'} if 'side' in spec['modified_groups'] else set())
                 | ({'N'} if 'terminal' in spec['modified_groups'] else set())
@@ -272,7 +281,7 @@ def custom_xml(folder, force_field, names=None, *, data_dir=None, mode=None):
             type_name = parent.get(role) if atom['atomic_number'] != 1 and role not in changed else None
             type_name = type_name or basic_type(atom['amber_type'], atom['atomic_number'])
             if not per_residue_charge:
-                unique = f'{spec_mode.type_prefix}-{name}-{atom["name"]}'
+                unique = f'{spec_owner.type_prefix}-{name}-{atom["name"]}'
                 attributes = dict(types[type_name].attrib)
                 attributes['name'] = unique
                 E.SubElement(custom_types, 'Type', **attributes)
@@ -290,6 +299,27 @@ def custom_xml(folder, force_field, names=None, *, data_dir=None, mode=None):
             E.SubElement(residue, 'ExternalBond', atomName=mapping.get('C', 'C'))
         if spec['parent'] == 'CYX':
             E.SubElement(residue, 'ExternalBond', atomName='SG')
+
+    if template_sources is not None:
+        seen_names = set()
+        for owner_mode, name in template_sources:
+            if name in seen_names:
+                raise ValueError(f'Duplicate template name in ForceField XML: {name}')
+            seen_names.add(name)
+            if owner_mode not in folders:
+                raise ValueError(f'Missing parameter directory for {owner_mode} template {name}')
+            library = folders[owner_mode] / f'{name}.lib'
+            if not library.is_file():
+                raise ValueError(f'Requested custom template {name} ({owner_mode}) is unavailable')
+            _emit_template(owner_mode, name, library)
+        return E.tostring(root, encoding='unicode')
+
+    found = []
+    for library in sorted(Path(folder).glob('*.lib')):
+        name = library.stem
+        if names is not None and name not in names:
+            continue
+        _emit_template(resolved_mode, name, library)
         found.append(name)
     if names is not None and set(found) != set(names):
         raise ValueError('One or more requested custom templates are unavailable')
@@ -311,40 +341,72 @@ def check_bonded_coverage(system, topology):
                          f'{angles}/{expected_angles} angle terms; check the atom types of the residue templates')
 
 
-@lru_cache(maxsize=32)
-def _cached_forcefield(folder_str, force_field, implicit, names_key, stamp, mode):
+@lru_cache(maxsize=64)
+def _cached_forcefield(folder_str, extra_folder_str, force_field, implicit, names_key, sources_key, stamp, mode):
     """Build and cache OpenMM ForceField objects across repeated steps."""
     import io
     from openmm.app import ForceField
 
     del stamp
     names = None if names_key is None else list(names_key)
+    sources = None if sources_key is None else list(sources_key)
     if force_field == 'ff14SB':
         from .openmm_backend import template_xml
         files = ['amber14/protein.ff14SB.xml']
         if implicit:
             files.append('implicit/gbn2.xml')
-        return ForceField(*files, io.StringIO(template_xml(folder_str, names, mode=mode)))
+        return ForceField(
+            *files,
+            io.StringIO(template_xml(
+                folder_str, names, mode=mode,
+                extra_folder=extra_folder_str, template_sources=sources,
+            )),
+        )
     files = [profile(force_field)['xml']]
     if implicit:
         files.append('implicit/gbn2.xml')
-    return ForceField(*files, io.StringIO(custom_xml(folder_str, force_field, names, mode=mode)))
+    return ForceField(
+        *files,
+        io.StringIO(custom_xml(
+            folder_str, force_field, names, mode=mode,
+            extra_folder=extra_folder_str, template_sources=sources,
+        )),
+    )
 
 
-def load_forcefield(folder, force_field='ff14SB', implicit=False, names=None, *, mode=None):
+def load_forcefield(folder, force_field='ff14SB', implicit=False, names=None, *,
+                    mode=None, extra_folder=None, template_sources=None):
     """Return a cached OpenMM ForceField invalidated if any loaded library file changes."""
     profile(force_field)
     folder_path = Path(folder).resolve()
     resolved_mode = infer_mode_from_library(folder_path) if mode is None else mode
-    names_key = None if names is None else tuple(sorted(set(names)))
-    if names_key is None:
+    other_mode = 'anionize' if resolved_mode == 'cationize' else 'cationize'
+    extra_path = Path(extra_folder).resolve() if extra_folder is not None else None
+    folders = {resolved_mode: folder_path}
+    if extra_path is not None:
+        folders[other_mode] = extra_path
+    sources_key = None if template_sources is None else tuple(sorted(set(template_sources)))
+    names_key = None if (names is None or sources_key is not None) else tuple(sorted(set(names)))
+    if sources_key is not None:
+        lib_paths = [folders[owner] / f'{name}.lib' for owner, name in sources_key if owner in folders]
+    elif names_key is None:
         lib_paths = sorted(folder_path.glob('*.lib'))
     else:
         lib_paths = [folder_path / f'{name}.lib' for name in names_key]
-    lib_paths = list(lib_paths) + sorted(folder_path.glob('*.frcmod'))
+    for path in dict.fromkeys(folders.values()):
+        lib_paths.extend(sorted(path.glob('*.frcmod')))
     stamp = tuple(
-        (p.name, st.st_mtime_ns, st.st_size) if p.is_file() else (p.name, None, None)
+        (str(p), st.st_mtime_ns, st.st_size) if p.is_file() else (str(p), None, None)
         for p in lib_paths
         for st in ((p.stat(),) if p.is_file() else (None,))
     )
-    return _cached_forcefield(os.fspath(folder_path), force_field, bool(implicit), names_key, stamp, resolved_mode)
+    return _cached_forcefield(
+        os.fspath(folder_path),
+        os.fspath(extra_path) if extra_path is not None else None,
+        force_field,
+        bool(implicit),
+        names_key,
+        sources_key,
+        stamp,
+        resolved_mode,
+    )

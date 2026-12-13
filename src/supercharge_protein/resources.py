@@ -32,3 +32,17 @@ def default_parameters(mode: str = 'cationize') -> Path:
     if installed is not None:
         return installed.parent
     return Path(sysconfig.get_path('data')) / f'share/supercharge-protein/parameters/{subdir}'
+
+
+def companion_parameters(folder: str | Path | None, mode: str) -> Path | None:
+    """Locate the opposite-mode residue library (sibling directory first, else bundled default)."""
+    resolved = normalize_mode(mode)
+    other = 'anionize' if resolved == 'cationize' else 'cationize'
+    if folder is not None:
+        sibling = Path(folder).resolve().parent / other
+        if (sibling / 'manifest.json').is_file():
+            return sibling
+    bundled = default_parameters(other)
+    if (bundled / 'manifest.json').is_file():
+        return bundled
+    return None
