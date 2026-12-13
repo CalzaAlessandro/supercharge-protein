@@ -29,13 +29,16 @@ Combines [`cationize-protein`](https://github.com/CalzaAlessandro/cationize-prot
 - [Three modes, one workflow](#three-modes-one-workflow)
 - [Install (pip, Conda, Docker, Apptainer HPC)](#install-pip-conda-docker-apptainer-hpc)
 - [Quick start](#quick-start)
+- [Input PDB requirements & preparation](#input-pdb-requirements--preparation)
 - [Core CLI flags](#core-cli-flags)
 - [Scaling & benchmarks](#scaling--benchmarks)
 - [Custom experimental site order (`--site-order`)](#custom-experimental-site-order---site-order)
 - [Parameter libraries and validation](#parameter-libraries-and-validation)
 - [HSA reference benchmarks](#hsa-reference-benchmarks)
 - [Documentation](#documentation)
-- [Citation & License](#citation--license)
+- [Citation](#citation)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## Three modes, one workflow
 
@@ -330,15 +333,25 @@ Portable HSA TOML configs (`run_cationize.toml`, `run_anionize.toml`,
 - [Bundled parameters directory overview](parameters/README.md)
 - [HSA example configs](examples/HSA/README.md)
 
-## Citation & License
+## Citation
 
-Citation metadata: [CITATION.cff](CITATION.cff). See [CHANGELOG.md](CHANGELOG.md)
-and [CONTRIBUTING.md](CONTRIBUTING.md).
+If you use `supercharge-protein` in published work, please cite the repository
+using the structured metadata in [CITATION.cff](CITATION.cff) (or GitHub's
+*"Cite this repository"* button).
 
 Developed within the **NanoBio Interface Lab** at the Department of Chemistry
 "Giacomo Ciamician," Alma Mater Studiorum – University of Bologna, and the
 Preclinical & Translational Research in Oncology lab (PRO), IRCCS Azienda
 Ospedaliero–Universitaria di Bologna.
+
+## Contributing
+
+Bug reports, new chemistry parameter libraries, documentation improvements, and
+pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for
+development setup, testing, and submission guidelines, and
+[CHANGELOG.md](CHANGELOG.md) for release history.
+
+## License
 
 Licensed under the **Apache License, Version 2.0** ([LICENSE](LICENSE)).
 Third-party software and reference force fields retain their original terms and
