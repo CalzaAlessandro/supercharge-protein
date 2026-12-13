@@ -611,22 +611,45 @@ quit
 
 ### 3.3 Pack and verify with `supercharge-protein pack-library`
 
-Run `pack-library` once on your folder. It automatically repairs any
-`elmnt = -1` left by `tleap` for custom atom types, verifies integer formal
-charges (`≤ 10⁻⁴ e`), computes SHA-256 hashes, writes `manifest.json`, and
-checks OpenMM `ff14SB` ForceField compilation.
+Run `pack-library` once on your folder. It repairs any `elmnt = -1` left by
+`tleap`, checks that every `.lib` matches its integer formal charge
+(`≤ 10⁻⁴ e`), computes SHA-256 hashes, writes `manifest.json`, and verifies
+that OpenMM `ff14SB` loads the library cleanly.
 
-Each `--template` argument has the format `NAME:PARENT:CONTEXT:GROUPS:CHARGE`:
+#### Understanding `--template NAME:PARENT:CONTEXT:GROUPS:CHARGE`
 
-| Field | Values |
+Each `--template` maps **one** `.lib` file in `--dir` to the native protein
+site it replaces, using five colon-separated fields:
+
+| Field | Accepted values |
 |---|---|
-| `NAME` | 3-char residue code (`<NAME>.lib`) |
-| `PARENT` | `LYS`, `ASP`, `GLU`, `ALA`, `CYX`, … |
+| `NAME` | 3-char residue code matching `<NAME>.lib` |
+| `PARENT` | Native Amber parent (`LYS`, `ASP`, `GLU`, `ALA`, `CYX`, …) |
 | `CONTEXT` | `internal`, `n_terminal`, or `c_terminal` |
 | `GROUPS` | `side`, `terminal`, or `side+terminal` |
-| `CHARGE` | Integer formal charge (`0`, `+1`, `-1`, …) |
+| `CHARGE` | Exact integer net charge of the whole residue (`0`, `+1`, `-1`, …) |
 
-**Example 1 — Anionization (`LYS` only, `LAC`):**
+What each field tells `supercharge-protein`:
+- **`NAME`:** the three-letter residue name written into `protein.pdb` and
+  topologies (must match both the filename `<NAME>.lib` and the OFF unit name
+  inside it).
+- **`PARENT`:** which native amino acid this template replaces (e.g. `LYS` for
+  lysine side-chain modifiers, `ASP`/`GLU` for carboxyl side-chain modifiers,
+  or any of the 20 amino acids / `HID`/`HIE`/`HIP`/`CYX` for terminal
+  modifiers).
+- **`CONTEXT`:** where in the peptide chain this template applies:
+  `internal` (middle of chain, has both `head=N` and `tail=C`), `n_terminal`
+  (first residue of a chain, no `head`), or `c_terminal` (last residue of a
+  chain, no `tail`).
+- **`GROUPS`:** which reactive group(s) on that residue are modified:
+  `side` (side chain only), `terminal` (N- or C-terminus only), or
+  `side+terminal` (both groups modified on a terminal `LYS`, `ASP`, or `GLU`).
+- **`CHARGE`:** the integer total formal charge of the **entire** modified
+  residue (side chain + backbone + terminal charge if terminal). For example,
+  internal neutral acetyl-lysine `LAC` has `CHARGE = 0`, whereas N-terminal
+  side-only acetyl-lysine still has its `+1` N-terminus so `CHARGE = +1`.
+
+#### Example 1 — Anionization (`LYS` side chains only, `LAC`)
 
 ```sh
 supercharge-protein pack-library \
@@ -636,7 +659,20 @@ supercharge-protein pack-library \
   --allow-partial
 ```
 
-**Example 2 — Cationization (`ASP` and `GLU` together, `AMD` + `GMD`):**
+What this command configures:
+- `--dir my_acetyl_params`: reads `LAC.lib` and `acetyl_torsions.frcmod` from
+  this folder and writes `my_acetyl_params/manifest.json`.
+- `--mode anionize`: tells `supercharge-protein` this library targets amine
+  sites (`LYS` side chains and/or N termini) using accessible-volume ranking.
+- `--template LAC:LYS:internal:side:0`: whenever the engine modifies the side
+  chain (`side`) of an internal (`internal`) `LYS`, replace it with `LAC.lib`
+  and verify its atoms sum to `0 e`.
+- `--allow-partial`: skip any unparameterized amine sites in the protein (such
+  as N termini or terminal `LYS`) instead of raising an error.
+
+#### Example 2 — Cationization (`ASP` and `GLU` side chains together, `AMD` + `GMD`)
+
+Repeat `--template` once for each `.lib` file in the directory:
 
 ```sh
 supercharge-protein pack-library \
@@ -647,10 +683,18 @@ supercharge-protein pack-library \
   --allow-partial
 ```
 
-If your custom modifier introduces a primary amine (`N31`) or carboxylate
-(`OCO`) that PROPKA should verify and lock, add
-`--fixed-ion NAME:ATOM:amine:+1` or `--fixed-ion NAME:ATOM:carboxylate:-1`
-(omit for neutral, tertiary, quaternary, or sulfonate modifiers).
+What this command configures:
+- `--mode cationize`: targets carboxyl sites (`ASP`/`GLU` side chains and/or
+  C termini) using electrostatic potential ranking (`coulomb`/`apbs`/`pbsa`).
+- First `--template`: maps internal `ASP` side chains → `AMD.lib` (`0 e`).
+- Second `--template`: maps internal `GLU` side chains → `GMD.lib` (`0 e`).
+- `--allow-partial`: skips C-terminal carboxyls and terminal `ASP`/`GLU` if
+  you have not parameterized those contexts yet.
+
+*(Optional `--fixed-ion`: only add `--fixed-ion NAME:ATOM:amine:+1` or
+`--fixed-ion NAME:ATOM:carboxylate:-1` if your custom modifier introduces a
+primary `−NH₃⁺` or `−COO⁻` group that PROPKA should verify and lock. Omit it
+for neutral, tertiary, quaternary, or sulfonate modifiers.)*
 
 Expected output:
 
@@ -659,10 +703,10 @@ Library packed: PASS (1 template(s): LAC; mode=anionize; allow_partial=True; fix
 Manifest written: .../my_acetyl_params/manifest.json
 ```
 
-#### Manually inspecting or editing `manifest.json`
+#### Manual inspection and every field in `manifest.json`
 
-If you ever need to adjust `manifest.json` by hand after `pack-library`, here
-is the exact structure:
+If you want to inspect or edit `manifest.json` by hand after `pack-library`,
+here is the complete file format:
 
 ```json
 {
@@ -689,12 +733,38 @@ is the exact structure:
 }
 ```
 
-- Safe fields to edit directly: `"allow_partial"` (`true`/`false`), optional
-  `"fixed_ions": [{"atom": "N6", "kind": "amine", "charge": 1}]`, optional
-  `"added_atoms": ["S1", "S2", "S3"]`, and `"formal_charge"`.
-- If you edit any `<NAME>.lib` file later, recompute its SHA-256
-  (`shasum -a 256 my_acetyl_params/LAC.lib` on macOS or `sha256sum` on Linux)
-  and update `"library_sha256"` — or simply re-run `pack-library`.
+**Top-level manifest keys:**
+
+| Key | Type | What it controls |
+|---|---|---|
+| `schema` | `int` | Manifest schema version (always `1`) |
+| `mode` | `str` | Chemistry target: `"cationize"`, `"anionize"`, or `"mixed"` |
+| `forcefield` | `str` | Metadata tag (`"ff14SB-compatible"`) |
+| `custom_chemistry` | `bool` | `true` disables built-in EDA/succinyl PROPKA atom checks |
+| `allow_partial` | `bool` | `true` skips unparameterized sites; `false` fails loudly |
+| `templates` | `list` | List of template objects (one per `.lib` file) |
+
+**Per-template keys (inside `templates[]`):**
+
+| Key | Type | What it controls |
+|---|---|---|
+| `name` | `str` | 3-char residue code matching `<NAME>.lib` |
+| `parent` | `str` | Native parent amino acid (`LYS`, `ASP`, `GLU`, …) |
+| `context` | `str` | `"internal"`, `"n_terminal"`, or `"c_terminal"` |
+| `modified_groups` | `list` | `["side"]`, `["terminal"]`, or `["side", "terminal"]` |
+| `formal_charge` | `int` | Expected integer net charge of the residue |
+| `source_unit` | `str` | Native Amber unit name (`LYS`, `NLYS`, `CLYS`, …) |
+| `disulfide` | `bool` | `true` only when `parent` is `"CYX"` (keeps `SG` bond) |
+| `status` | `str` | Must be `"validated"` or `"RESP_capped_Amber_and_OpenMM_validated"` |
+| `charge_e` | `float` | Actual summed charge read from `<NAME>.lib` |
+| `library_sha256` | `str` | Exact SHA-256 hex digest of `<NAME>.lib` (checked on load) |
+| `custom_chemistry` | `bool` | Per-template flag for custom PROPKA `HETATM` handling |
+| `fixed_ions` *(opt.)* | `list` | `[{"atom": "N6", "kind": "amine", "charge": 1}]` for PROPKA |
+| `added_atoms` *(opt.)* | `list` | Explicit non-native heavy atom names (`["S1", "S2", "S3"]`) |
+
+If you edit any `<NAME>.lib` file manually afterward, update `"library_sha256"`
+using `shasum -a 256 my_acetyl_params/LAC.lib` (macOS) or `sha256sum` (Linux) —
+or simply re-run `supercharge-protein pack-library`.
 
 ---
 
