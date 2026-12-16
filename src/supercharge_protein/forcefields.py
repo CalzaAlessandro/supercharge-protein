@@ -66,55 +66,85 @@ def _element_for_mass(mass):
     return nearest[1]
 
 
+_FRCMOD_FLOAT = r'[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?'
+_FRCMOD_BOND_RE = re.compile(rf'^([A-Za-z0-9*+ ]{{2}})-([A-Za-z0-9*+ ]{{2}})\s+({_FRCMOD_FLOAT})\s+({_FRCMOD_FLOAT})')
+_FRCMOD_ANGLE_RE = re.compile(
+    rf'^([A-Za-z0-9*+ ]{{2}})-([A-Za-z0-9*+ ]{{2}})-([A-Za-z0-9*+ ]{{2}})\s+({_FRCMOD_FLOAT})\s+({_FRCMOD_FLOAT})'
+)
+_FRCMOD_DIHE_RE = re.compile(
+    rf'^([A-Za-z0-9*+ ]{{2}})-([A-Za-z0-9*+ ]{{2}})-([A-Za-z0-9*+ ]{{2}})-([A-Za-z0-9*+ ]{{2}})'
+    rf'\s+(\d+)\s+({_FRCMOD_FLOAT})\s+({_FRCMOD_FLOAT})\s+({_FRCMOD_FLOAT})'
+)
+_FRCMOD_IMPROPER_RE = re.compile(
+    rf'^([A-Za-z0-9*+ ]{{2}})-([A-Za-z0-9*+ ]{{2}})-([A-Za-z0-9*+ ]{{2}})-([A-Za-z0-9*+ ]{{2}})'
+    rf'\s+({_FRCMOD_FLOAT})\s+({_FRCMOD_FLOAT})\s+({_FRCMOD_FLOAT})'
+)
+
+
 def _parse_frcmod(path):
     """Parse MASS, BOND, ANGLE, DIHE, IMPROPER, and NONB sections from an Amber frcmod file."""
+    path = Path(path)
     sections = {'MASS': [], 'BOND': [], 'ANGLE': [], 'DIHE': [], 'IMPROPER': [], 'NONB': []}
     current = None
-    lines = Path(path).read_text(encoding='utf-8').splitlines()
-    for line in lines[1:]:
-        head = line.strip().split()[0].upper() if line.strip() else ''
-        if head in ('MASS', 'BOND', 'ANGLE', 'DIHE', 'IMPROPER', 'NONB', 'NONBON'):
-            current = 'NONB' if head == 'NONBON' else (head if head in sections else None)
+    lines = path.read_text(encoding='utf-8').splitlines()
+    for lineno, line in enumerate(lines[1:], 2):
+        stripped = line.strip()
+        if not stripped:
             continue
-        if not current or not line.strip():
+        head = stripped.split()[0].upper()
+        if head in ('MASS', 'BOND', 'ANGLE', 'DIHE', 'IMPROPER', 'NONB', 'NONBON'):
+            current = 'NONB' if head == 'NONBON' else head
+            continue
+        if head in ('REMARK', 'END'):
+            current = None
+            continue
+        if not current:
             continue
         if current == 'MASS':
-            parts = line.split()
-            sections['MASS'].append((parts[0], float(parts[1])))
+            parts = stripped.split()
+            if len(parts) < 2:
+                raise ValueError(f'{path.name}:{lineno}: malformed MASS entry: {stripped!r}')
+            try:
+                mass = float(parts[1])
+            except ValueError as exc:
+                raise ValueError(f'{path.name}:{lineno}: malformed MASS entry: {stripped!r}') from exc
+            sections['MASS'].append((parts[0], mass))
         elif current == 'BOND':
-            m = re.match(r'^([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})\s+([\d.+-]+)\s+([\d.+-]+)', line)
-            if m:
-                sections['BOND'].append((m.group(1).strip(), m.group(2).strip(), float(m.group(3)), float(m.group(4))))
+            m = _FRCMOD_BOND_RE.match(line)
+            if not m:
+                raise ValueError(f'{path.name}:{lineno}: malformed BOND entry: {stripped!r}')
+            sections['BOND'].append((m.group(1).strip(), m.group(2).strip(), float(m.group(3)), float(m.group(4))))
         elif current == 'ANGLE':
-            m = re.match(r'^([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})\s+([\d.+-]+)\s+([\d.+-]+)', line)
-            if m:
-                sections['ANGLE'].append((m.group(1).strip(), m.group(2).strip(), m.group(3).strip(),
-                                          float(m.group(4)), float(m.group(5))))
+            m = _FRCMOD_ANGLE_RE.match(line)
+            if not m:
+                raise ValueError(f'{path.name}:{lineno}: malformed ANGLE entry: {stripped!r}')
+            sections['ANGLE'].append((m.group(1).strip(), m.group(2).strip(), m.group(3).strip(),
+                                      float(m.group(4)), float(m.group(5))))
         elif current == 'DIHE':
-            m = re.match(
-                r'^([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})'
-                r'\s+(\d+)\s+([\d.+-]+)\s+([\d.+-]+)\s+([\d.+-]+)',
-                line,
-            )
-            if m:
-                sections['DIHE'].append((
-                    (m.group(1).strip(), m.group(2).strip(), m.group(3).strip(), m.group(4).strip()),
-                    int(m.group(5)), float(m.group(6)), float(m.group(7)), float(m.group(8)),
-                ))
+            m = _FRCMOD_DIHE_RE.match(line)
+            if not m:
+                raise ValueError(f'{path.name}:{lineno}: malformed DIHE entry: {stripped!r}')
+            sections['DIHE'].append((
+                (m.group(1).strip(), m.group(2).strip(), m.group(3).strip(), m.group(4).strip()),
+                int(m.group(5)), float(m.group(6)), float(m.group(7)), float(m.group(8)),
+            ))
         elif current == 'IMPROPER':
-            m = re.match(
-                r'^([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})-([A-Za-z0-9*+ ]{2})'
-                r'\s+([\d.+-]+)\s+([\d.+-]+)\s+([\d.+-]+)',
-                line,
-            )
-            if m:
-                sections['IMPROPER'].append((
-                    (m.group(1).strip(), m.group(2).strip(), m.group(3).strip(), m.group(4).strip()),
-                    float(m.group(5)), float(m.group(6)), float(m.group(7)),
-                ))
+            m = _FRCMOD_IMPROPER_RE.match(line)
+            if not m:
+                raise ValueError(f'{path.name}:{lineno}: malformed IMPROPER entry: {stripped!r}')
+            sections['IMPROPER'].append((
+                (m.group(1).strip(), m.group(2).strip(), m.group(3).strip(), m.group(4).strip()),
+                float(m.group(5)), float(m.group(6)), float(m.group(7)),
+            ))
         elif current == 'NONB':
-            parts = line.split()
-            sections['NONB'].append((parts[0], float(parts[1]), float(parts[2])))
+            parts = stripped.split()
+            if len(parts) < 3:
+                raise ValueError(f'{path.name}:{lineno}: malformed NONB entry: {stripped!r}')
+            try:
+                rmin, eps = float(parts[1]), float(parts[2])
+            except ValueError as exc:
+                raise ValueError(f'{path.name}:{lineno}: malformed NONB entry: {stripped!r}') from exc
+            sections['NONB'].append((parts[0], rmin, eps))
     return sections
 
 
@@ -170,9 +200,21 @@ def append_frcmod_xml(root, bundle, native, *, include_nonbonded=True):
         if dihe_el is None:
             dihe_el = E.SubElement(root, 'PeriodicTorsionForce', ordering='amber')
         grouped = {}
+        quads = {}
+        finished = set()
         for quad, idivf, pk, phase_deg, pn in bundle['DIHE']:
-            grouped.setdefault(quad, []).append((abs(int(round(pn))), math.radians(phase_deg), (pk / idivf) * 4.184))
-        for (a, b, c, d), terms in grouped.items():
+            canon = min(quad, tuple(reversed(quad)))
+            term = (abs(int(round(pn))), math.radians(phase_deg), (pk / idivf) * 4.184)
+            if canon in finished or canon not in grouped:
+                grouped[canon] = [term]
+                quads[canon] = quad
+                finished.discard(canon)
+            else:
+                grouped[canon].append(term)
+            if pn >= 0:
+                finished.add(canon)
+        for canon, terms in grouped.items():
+            a, b, c, d = quads[canon]
             attrs = {'class1': cls(a), 'class2': cls(b), 'class3': cls(c), 'class4': cls(d)}
             for idx, (per, phase_rad, k_kj) in enumerate(terms, 1):
                 attrs[f'periodicity{idx}'] = str(per)

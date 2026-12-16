@@ -227,25 +227,29 @@ SITE_ORDER_COLUMNS_BY_MODE = {
 SITE_ORDER_COLUMNS = SITE_ORDER_COLUMNS_BY_MODE['cationize']
 
 
-def render_site_order(records, *, mode='cationize'):
+def render_site_order(records, *, mode='cationize', renumber=False):
     """CSV text for committed steps; ``records`` are the per-step ``selection`` dictionaries."""
     resolved_mode = normalize_mode(mode)
     columns = SITE_ORDER_COLUMNS_BY_MODE[resolved_mode]
     score_col, gap_col = columns[6], columns[7]
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator='\n')
-    writer.writerow(columns)
-    for record in records:
+    writer.writerow((*columns, 'global_step') if renumber else columns)
+    for local_step, record in enumerate(records, 1):
         score = record.get(score_col, record.get('score'))
         gap = record.get(gap_col, record.get('gap_to_next'))
-        writer.writerow([
-            record['step'], record['candidate_id'], record['chain'], record['residue'],
+        row = [
+            local_step if renumber else record['step'],
+            record['candidate_id'], record['chain'], record['residue'],
             record['residue_name'], record['group'],
             '' if score is None else f"{score:.6f}",
             '' if gap is None else f"{gap:.6f}",
             '' if record['tied_sites'] is None else record['tied_sites'],
             'yes' if record['replayed'] else 'no',
-        ])
+        ]
+        if renumber:
+            row.append(record['step'])
+        writer.writerow(row)
     return buffer.getvalue()
 
 

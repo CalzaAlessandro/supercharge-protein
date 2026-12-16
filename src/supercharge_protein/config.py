@@ -136,12 +136,17 @@ def _convert(value, kind, label, base):
     raise ValueError(f'Configuration key {label} has the wrong type (expected {kind})')
 
 
-def load_config(path, choices):
+def load_config(path, choices, *, mode=None):
     """Return {argparse destination: value}; unknown keys and bad choices are errors."""
     path = Path(path)
     data = tomllib.loads(path.read_text(encoding='utf-8'))
-    known = {(section, key): (destination, kind) for section, key, destination, kind, _ in FIELDS}
-    known.update(_LEGACY_ALIASES)
+    resolved_mode = None
+    if mode is not None:
+        raw_mode = str(mode).strip().lower()
+        resolved_mode = 'mix' if raw_mode == 'mix' else normalize_mode(raw_mode)
+    known = {(section, key): (destination, kind, modes) for section, key, destination, kind, _, modes in _ALL_FIELDS}
+    for alias_key, (destination, kind) in _LEGACY_ALIASES.items():
+        known[alias_key] = (destination, kind, _ALL_MODES)
     sections = {section for section, *_ in FIELDS}
     flat = []
 
@@ -162,13 +167,15 @@ def load_config(path, choices):
         label = f'{section}.{key}' if section else key
         if (section, key) not in known:
             raise ValueError(f'Unknown configuration key: {label}')
+        destination, kind, allowed_modes = known[section, key]
+        if resolved_mode is not None and resolved_mode not in allowed_modes:
+            raise ValueError(f'Configuration key {label} is not valid for {resolved_mode!r} mode')
         if section == 'accessibility':
             has_accessibility = True
         if section in {'electrostatics', 'electrostatics.pb'}:
             has_electrostatics = True
         if section == 'mix':
             has_mix = True
-        destination, kind = known[section, key]
         converted = _convert(value, kind, label, path.resolve().parent)
         allowed = choices.get(destination)
         if allowed:
@@ -186,6 +193,18 @@ def load_config(path, choices):
     return values
 
 
+def _format_percent_literal(value):
+    text = str(value).strip()
+    try:
+        dec = Decimal(text)
+    except InvalidOperation:
+        return json.dumps(text)
+    if not dec.is_finite():
+        return json.dumps(text)
+    formatted = format(dec.normalize(), 'f')
+    return '0' if formatted in {'-0', '-0.0'} else formatted
+
+
 def _literal(value, kind):
     if kind == 'bool':
         return 'true' if value else 'false'
@@ -194,9 +213,9 @@ def _literal(value, kind):
     if kind in {'int', 'float'}:
         return repr(value)
     if kind == 'percent':
-        return str(value)
+        return _format_percent_literal(value)
     if kind == 'numbers':
-        return '[' + ', '.join(str(v) for v in value) + ']'
+        return '[' + ', '.join(_format_percent_literal(v) for v in value) + ']'
     if kind == 'strings':
         return '[' + ', '.join(json.dumps(str(v)) for v in value) + ']'
     return json.dumps(str(value), ensure_ascii=False)

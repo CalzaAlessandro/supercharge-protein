@@ -6,6 +6,7 @@ import logging
 import os
 from pathlib import Path
 import shutil
+import tempfile
 
 import numpy as np
 
@@ -21,14 +22,22 @@ def write_json(path, value, *, compact=False):
     path = Path(path)
     if path.exists() or path.is_symlink():
         raise FileExistsError(path)
-    temporary = path.with_name('.' + path.name + '.tmp')
-    with temporary.open('x', encoding='utf-8') as handle:
-        if compact:
-            json.dump(value, handle, separators=(',', ':'), allow_nan=False)
-        else:
-            json.dump(value, handle, indent=2, allow_nan=False)
-        handle.write('\n')
-    temporary.replace(path)
+    fd, tmp_name = tempfile.mkstemp(prefix='.' + path.name + '.', suffix='.tmp', dir=path.parent)
+    temporary = Path(tmp_name)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+            if compact:
+                json.dump(value, handle, separators=(',', ':'), allow_nan=False)
+            else:
+                json.dump(value, handle, indent=2, allow_nan=False)
+            handle.write('\n')
+        temporary.replace(path)
+    except BaseException:
+        try:
+            temporary.unlink()
+        except OSError:
+            pass
+        raise
 
 
 def verify_artifacts(directory, hashes):
@@ -63,11 +72,8 @@ def attempt_directory(root, step):
 
 
 def copy_artifact(source, destination):
-    """Link an immutable artifact into a stage folder, falling back to copy across filesystems."""
-    try:
-        os.link(source, destination)
-    except OSError:
-        shutil.copy2(source, destination)
+    """Copy an immutable artifact into a stage folder so external edits cannot mutate checkpoints."""
+    shutil.copy2(source, destination)
 
 
 def save_checkpoint(structure, system, directory, metadata, *,

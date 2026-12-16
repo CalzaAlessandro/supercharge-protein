@@ -669,15 +669,16 @@ def _native_reference(info, mode='backbone'):
             if name in {'N', 'CA', 'C', 'O', 'OXT', 'SG'} and index in info.protected_atoms}
 
 
-def _restraint_indices(info, mode='backbone'):
+def _restraint_indices(info, mode='backbone', reference=None):
     if mode == 'none':
         return ()
     if mode == 'heavy':
         return tuple(sorted(
             index
             for residue in info.residues
-            for index in residue.native_atom_indices.values()
+            for name, index in residue.native_atom_indices.items()
             if info.atoms[index].atomic_number != 1
+            and (reference is None or f'{residue.ordinal}|{name}' in reference)
         ))
     return tuple(sorted(
         index
@@ -828,10 +829,10 @@ def _export_stage(root, label, checkpoint, metadata):
     return _checkpoints.export_stage(root, label, checkpoint, metadata, copy_fn=_copy_artifact)
 
 
-def _minimize(structure, config: WorkflowConfig, reference_positions, directory=None, *, restraint_indices=None):
+def _minimize(structure, config: WorkflowConfig, reference_positions, directory=None, *, restraint_indices=None, reference=None):
     from .minimization import minimize
     mode = config.resolved_mode()
-    indices = _restraint_indices(_inspect(structure, config), config.restraint_atoms) if restraint_indices is None else restraint_indices
+    indices = _restraint_indices(_inspect(structure, config), config.restraint_atoms, reference=reference) if restraint_indices is None else restraint_indices
     return minimize(
         structure, config.parameters_dir, force_field=config.force_field, engine=config.engine,
         executable=config.engine_executable, directory=directory, reference_positions=reference_positions,
@@ -897,7 +898,10 @@ def _protonate(structure, directory, config: WorkflowConfig, reference, previous
             mixed_folder=config.resolved_mixed_parameters(),
         )
         current = _inspect(structure, config)
-        structure, minimum = _minimize(structure, config, _reference_positions(current, reference), directory / 'rebuild_minimum')
+        structure, minimum = _minimize(
+            structure, config, _reference_positions(current, reference), directory / 'rebuild_minimum',
+            reference=reference,
+        )
         after = audit(structure, directory / 'after', previous_proposals=None, pH=config.pH,
                       supported_native_states=set(contexts), mode=mode)
         after_disk = {k: v for k, v in after.items() if k != 'mapping'}
@@ -1010,7 +1014,7 @@ def _mutate(structure, info, candidate, library, config: WorkflowConfig, referen
     if relax:
         minimized, minimization = _minimize(
             typed, config, _reference_positions(current, reference), directory,
-            restraint_indices=_restraint_indices(current, config.restraint_atoms),
+            restraint_indices=_restraint_indices(current, config.restraint_atoms, reference=reference),
         )
         final, system = _vacuum_system(
             minimized, config.parameters_dir, config.force_field,
@@ -1478,6 +1482,14 @@ def _run_single_impl(config: WorkflowConfig):
                         ', '.join(f'{label}%' for label in zero_rounded), total, spec.group_noun)
         reference = _native_reference(initial, config.restraint_atoms)
         root.mkdir(parents=True)
+        try:
+            _json(root / 'RUN.json', signature)
+        except BaseException:
+            try:
+                root.rmdir()
+            except OSError:
+                pass
+            raise
     with (root / '.run.lock').open('a') as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -1493,7 +1505,6 @@ def _run_single_impl(config: WorkflowConfig):
                                     internal / 'plan')
 
         if new:
-            _json(root / 'RUN.json', signature)
             _json(root / 'REFERENCE.json', dict(mode=mode, positions=reference, total_groups=total,
                                                 initial_modified_groups=modified, stages=plan,
                                                 site_plan=site_plan()), compact=True)
@@ -1524,7 +1535,10 @@ def _run_single_impl(config: WorkflowConfig):
             LOG.info('Preparing baseline: %s restrained minimization with %s', config.engine, config.force_field)
             companion = config.resolved_companion_parameters()
             mixed_dir = config.resolved_mixed_parameters()
-            structure, baseline_minimum = _minimize(structure, config, _reference_positions(initial, reference), attempt / 'minimum')
+            structure, baseline_minimum = _minimize(
+                structure, config, _reference_positions(initial, reference), attempt / 'minimum',
+                reference=reference,
+            )
             structure, protonation = _protonate(structure, baseline_audit, config, reference)
             structure, system = _vacuum_system(
                 structure, config.parameters_dir, config.force_field,
@@ -1816,7 +1830,7 @@ def _resolve_mix_bivalent_policy(config: MixConfig):
     return (mixed_dir if has_mixed else None), has_mixed, (not has_mixed)
 
 
-def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label: str, common: dict):
+def _build_mix_alternate_configs(config: MixConfig, root: Path, cat_label: str, ani_label: str, common: dict):
     cat_params = Path(config.cationize_parameters_dir).resolve()
     ani_params = Path(config.anionize_parameters_dir).resolve()
     mixed_params, allow_mixed, exclude_bivalent = _resolve_mix_bivalent_policy(config)
@@ -1856,9 +1870,19 @@ def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label:
         allow_mixed_templates=allow_mixed,
         **{**common, 'relaxed_ranking': True},
     )
-    # Validate inputs on both configs (without colliding on root/RUN.json)
-    validate_inputs(replace(cat_cfg, output_dir=root / 'internal' / '_validate_cat'))
-    validate_inputs(replace(ani_cfg, output_dir=root / 'internal' / '_validate_ani'))
+    return cat_cfg, ani_cfg, cat_params, ani_params, mixed_params, allow_mixed, exclude_bivalent
+
+
+def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label: str, common: dict, *,
+                       cat_cfg: WorkflowConfig | None = None, ani_cfg: WorkflowConfig | None = None):
+    if cat_cfg is None or ani_cfg is None:
+        cat_cfg, ani_cfg, cat_params, ani_params, mixed_params, allow_mixed, exclude_bivalent = _build_mix_alternate_configs(
+            config, root, cat_label, ani_label, common
+        )
+    else:
+        cat_params = Path(cat_cfg.parameters_dir).resolve()
+        ani_params = Path(ani_cfg.parameters_dir).resolve()
+        mixed_params, allow_mixed, exclude_bivalent = _resolve_mix_bivalent_policy(config)
 
     raw_cat_replay = site_selection.read_site_order(config.cationize_site_order_path) if config.cationize_site_order_path is not None else None
     raw_ani_replay = site_selection.read_site_order(config.anionize_site_order_path) if config.anionize_site_order_path is not None else None
@@ -1936,11 +1960,20 @@ def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label:
             attempt = _attempt_directory(internal / 'baseline_attempts', 0)
             baseline_audit = attempt / 'protonation'
             LOG.info('Preparing mixed baseline: %s restrained minimization with %s', config.engine, config.force_field)
-            structure, baseline_minimum = _minimize(structure, cat_cfg, _reference_positions(cat_info, reference), attempt / 'minimum')
+            structure, baseline_minimum = _minimize(
+                structure, cat_cfg, _reference_positions(cat_info, reference), attempt / 'minimum',
+                reference=reference,
+            )
             structure, protonation = _protonate(structure, baseline_audit, cat_cfg, reference)
-            structure, system = _vacuum_system(structure, cat_params, config.force_field, mode='cationize', extra_folder=ani_params)
+            structure, system = _vacuum_system(
+                structure, cat_params, config.force_field, mode='cationize',
+                extra_folder=ani_params, mixed_folder=mixed_params,
+            )
             cat_info = _inspect(structure, cat_cfg)
-            used_map = _used_templates(cat_info, cat_params, mode='cationize', companion_dir=ani_params)
+            used_map = _used_templates(
+                cat_info, cat_params, mode='cationize',
+                companion_dir=ani_params, mixed_dir=mixed_params,
+            )
             template_hashes = {
                 (name if owner_mode == 'cationize' else f'{owner_mode}:{name}'): _sha(lib_path)
                 for (owner_mode, name), lib_path in used_map.items()
@@ -1957,6 +1990,7 @@ def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label:
                 force_field=config.force_field,
                 parameters_dir=str(cat_params),
                 companion_parameters_dir=str(ani_params),
+                mixed_parameters_dir=str(mixed_params) if mixed_params is not None else None,
             )
             _save_checkpoint(
                 structure, system, baseline, baseline_meta,
@@ -1996,14 +2030,34 @@ def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label:
             raise WorkflowError('Committed step history has a gap')
 
         baseline_structure, _, _ = _read_checkpoint(baseline, mode='cationize')
-        cat_replay = (
-            site_selection.resolve_site_order(raw_cat_replay, _inspect(baseline_structure, cat_cfg), mode='cationize')
-            if raw_cat_replay is not None else None
-        )
-        ani_replay = (
-            site_selection.resolve_site_order(raw_ani_replay, _inspect(baseline_structure, ani_cfg), mode='anionize')
-            if raw_ani_replay is not None else None
-        )
+        try:
+            cat_replay = (
+                site_selection.resolve_site_order(raw_cat_replay, _inspect(baseline_structure, cat_cfg), mode='cationize')
+                if raw_cat_replay is not None else None
+            )
+            ani_replay = (
+                site_selection.resolve_site_order(raw_ani_replay, _inspect(baseline_structure, ani_cfg), mode='anionize')
+                if raw_ani_replay is not None else None
+            )
+        except ValueError as exc:
+            raise WorkflowError(str(exc)) from exc
+
+        cat_seen = 0
+        ani_seen = 0
+        for number in sorted(committed):
+            if not number:
+                continue
+            record = committed[number][1]
+            rec_mode = record.get('mode')
+            cid = record['selection']['candidate_id']
+            if rec_mode == 'cationize':
+                if cat_replay is not None and cat_seen < len(cat_replay) and cid != cat_replay[cat_seen]:
+                    raise WorkflowError(f'Committed cationize step {number} differs from the site order file')
+                cat_seen += 1
+            elif rec_mode == 'anionize':
+                if ani_replay is not None and ani_seen < len(ani_replay) and cid != ani_replay[ani_seen]:
+                    raise WorkflowError(f'Committed anionize step {number} differs from the site order file')
+                ani_seen += 1
 
         step = max(committed)
         latest, latest_record = committed[step]
@@ -2042,11 +2096,11 @@ def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label:
             ani_rows = [committed[s][1]['selection'] for s in sorted(committed) if s and committed[s][1].get('mode') == 'anionize']
             if cat_rows:
                 (root / 'SITE_ORDER_CATIONIZE.csv').write_text(
-                    site_selection.render_site_order(cat_rows, mode='cationize'), encoding='utf-8'
+                    site_selection.render_site_order(cat_rows, mode='cationize', renumber=True), encoding='utf-8'
                 )
             if ani_rows:
                 (root / 'SITE_ORDER_ANIONIZE.csv').write_text(
-                    site_selection.render_site_order(ani_rows, mode='anionize'), encoding='utf-8'
+                    site_selection.render_site_order(ani_rows, mode='anionize', renumber=True), encoding='utf-8'
                 )
 
         final_label = f'alt_cat{cat_label}_ani{ani_label}'
@@ -2108,33 +2162,6 @@ def _run_mix_impl(config: MixConfig):
     if root.is_symlink():
         raise WorkflowError('Output directories must not be symlinks')
     mixed_params, allow_mixed, exclude_bivalent = _resolve_mix_bivalent_policy(config)
-    mix_signature = dict(
-        schema_version=3,
-        mode='mixed',
-        order=config.order,
-        start_with=start_with if config.order == 'alternate' else None,
-        allow_mixed_templates=allow_mixed,
-        exclude_bivalent_termini=exclude_bivalent,
-        cationize_percent=cat_label,
-        anionize_percent=ani_label,
-        force_field=config.force_field,
-        engine=config.engine,
-        solver=config.solver,
-        protonation=config.protonation,
-        pH=float(config.pH),
-        restraint_atoms=config.restraint_atoms,
-        formats=list(config.formats),
-    )
-    if root.exists():
-        marker = root / 'MIX_RUN.json'
-        if not root.is_dir() or marker.is_symlink() or not marker.is_file():
-            raise WorkflowError('Existing output is not a recognized mixed run; use a new directory')
-        if json.loads(marker.read_text()) != mix_signature:
-            raise WorkflowError('Existing mixed run inputs or settings differ; use a new output directory')
-    else:
-        root.mkdir(parents=True)
-        _json(root / 'MIX_RUN.json', mix_signature)
-
     common = dict(
         sampling_spacing_A=config.sampling_spacing_A,
         keep_maps=config.keep_maps,
@@ -2156,9 +2183,66 @@ def _run_mix_impl(config: MixConfig):
         export_every_step=config.export_every_step,
         relaxed_ranking=config.relaxed_ranking,
     )
+    alt_cat_cfg = alt_ani_cfg = None
+    cat_sig = ani_sig = None
+    if config.order == 'alternate':
+        alt_cat_cfg, alt_ani_cfg, _, _, _, _, _ = _build_mix_alternate_configs(
+            config, root, cat_label, ani_label, common
+        )
+        cat_sig = validate_inputs(replace(alt_cat_cfg, output_dir=root / 'internal' / '_validate_cat'))
+        ani_sig = validate_inputs(replace(alt_ani_cfg, output_dir=root / 'internal' / '_validate_ani'))
+    mixed_bundle_hashes = (
+        {
+            p.name: _sha(p) for p in sorted(mixed_params.iterdir())
+            if p.is_file() and p.suffix in {'.lib', '.json', '.xml', '.csv', '.frcmod'}
+        }
+        if mixed_params is not None and mixed_params.is_dir() else None
+    )
+    mix_signature = dict(
+        schema_version=4,
+        mode='mixed',
+        order=config.order,
+        start_with=start_with if config.order == 'alternate' else None,
+        allow_mixed_templates=allow_mixed,
+        exclude_bivalent_termini=exclude_bivalent,
+        cationize_percent=cat_label,
+        anionize_percent=ani_label,
+        force_field=config.force_field,
+        engine=config.engine,
+        solver=config.solver,
+        platform=config.platform,
+        threads=config.threads,
+        protonation=config.protonation,
+        pH=float(config.pH),
+        restraint_atoms=config.restraint_atoms,
+        formats=list(config.formats),
+        mixed_parameters_dir=str(mixed_params) if mixed_params is not None else None,
+        mixed_parameter_bundle_sha256=mixed_bundle_hashes,
+        cationize_signature=cat_sig,
+        anionize_signature=ani_sig,
+    )
+    if root.exists():
+        marker = root / 'MIX_RUN.json'
+        if not root.is_dir() or marker.is_symlink() or not marker.is_file():
+            raise WorkflowError('Existing output is not a recognized mixed run; use a new directory')
+        if json.loads(marker.read_text()) != mix_signature:
+            raise WorkflowError('Existing mixed run inputs or settings differ; use a new output directory')
+    else:
+        root.mkdir(parents=True)
+        try:
+            _json(root / 'MIX_RUN.json', mix_signature)
+        except BaseException:
+            try:
+                root.rmdir()
+            except OSError:
+                pass
+            raise
 
     if config.order == 'alternate':
-        return _run_mix_alternate(config, root, cat_label, ani_label, common)
+        return _run_mix_alternate(
+            config, root, cat_label, ani_label, common,
+            cat_cfg=alt_cat_cfg, ani_cfg=alt_ani_cfg,
+        )
 
     first_mode, second_mode = (
         ('cationize', 'anionize') if config.order == 'cationize-first' else ('anionize', 'cationize')

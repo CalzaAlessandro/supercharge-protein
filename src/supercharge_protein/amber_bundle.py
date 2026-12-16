@@ -227,10 +227,13 @@ parm.save(str(out/'system.rst7'),format='rst7',overwrite=False)
 print('Rebuilt complete physical parameters, including CMAP:',out)
 ''')
     # A pure LEaP rebuild is appropriate only when there is no CMAP to lose.
-    elements={1:'H',6:'C',7:'N',8:'O',16:'S'}
+    from parmed.periodic_table import Element as _PT_ELEMENT
     atom_type_rows={}
     for atom in s.atoms:
-        entry=(elements[atom.atomic_number],_hybridization(atom,graph,s.atoms))
+        z = int(atom.atomic_number)
+        if z < 1 or z >= len(_PT_ELEMENT):
+            raise ValueError(f'Unsupported atomic number {z} for export atom {atom.name} (type {atom.type})')
+        entry=(_PT_ELEMENT[z],_hybridization(atom,graph,s.atoms))
         if atom.type in atom_type_rows and atom_type_rows[atom.type]!=entry:
             raise ValueError('Ambiguous hybridization for export type '+atom.type)
         atom_type_rows[atom.type]=entry

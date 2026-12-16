@@ -464,7 +464,7 @@ def _apply_toml_config(command, argv, args, *, subname: str):
             start_with=_CHOICES['start_with'],
         )
         try:
-            values = load_config(args.config, choices)
+            values = load_config(args.config, choices, mode=subname)
         except (OSError, ValueError) as exc:
             command.error(str(exc))
         cfg_mode = values.pop('mode', None)
@@ -488,12 +488,39 @@ def _apply_toml_config(command, argv, args, *, subname: str):
     return args
 
 
+def _saved_run_metadata(output):
+    out = Path(output)
+    for candidate in (out / 'RUN.json', out / 'MIX_RUN.json', out / 'stage1' / 'RUN.json'):
+        if candidate.is_file():
+            try:
+                return json.loads(candidate.read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                continue
+    return None
+
+
+def _saved_mix_choices(output):
+    marker = Path(output) / 'MIX_RUN.json'
+    if not marker.is_file():
+        return {}
+    try:
+        saved = json.loads(marker.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    result = {}
+    for key in ('force_field', 'engine', 'solver'):
+        val = saved.get(key)
+        if val in _CHOICES.get(key, ()):
+            result[key] = val
+    return result
+
+
 def _resolve_platform(requested, output):
     if requested != 'auto':
         return requested
-    marker = Path(output) / 'RUN.json'
-    if marker.is_file():
-        return json.loads(marker.read_text()).get('platform', 'CPU')
+    saved = _saved_run_metadata(output)
+    if saved is not None and saved.get('platform'):
+        return saved['platform']
     from .minimization import fastest_platform
     chosen = fastest_platform()
     LOG.info('Platform auto selected %s', chosen)
@@ -503,9 +530,9 @@ def _resolve_platform(requested, output):
 def _resolve_threads(requested, platform, output):
     if requested != 'auto':
         return int(requested)
-    marker = Path(output) / 'RUN.json'
-    if marker.is_file():
-        return int(json.loads(marker.read_text()).get('threads', 1))
+    saved = _saved_run_metadata(output)
+    if saved is not None and saved.get('threads') is not None:
+        return int(saved['threads'])
     return min(8, os.cpu_count() or 1) if platform == 'CPU' else 1
 
 
@@ -644,9 +671,10 @@ def main(argv=None, *, prog: str = 'supercharge-protein', default_mode: str | No
 
             settings = installed_settings()
             project = _project_root(settings)
-            field = args.force_field or settings.get('force_field', 'ff14SB')
-            engine = args.engine or settings.get('engine', 'openmm')
-            solver = args.solver or settings.get('solver', 'coulomb')
+            saved_mix = _saved_mix_choices(args.output)
+            field = args.force_field or saved_mix.get('force_field') or settings.get('force_field', 'ff14SB')
+            engine = args.engine or saved_mix.get('engine') or settings.get('engine', 'openmm')
+            solver = args.solver or saved_mix.get('solver') or settings.get('solver', 'coulomb')
             binary = (args.apbs if solver == 'apbs' else args.pbsa) if solver != 'coulomb' else 'not-used'
             if solver != 'coulomb':
                 binary = binary or find_executable(solver, project)

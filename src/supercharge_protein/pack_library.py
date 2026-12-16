@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import hashlib
-import io
 import json
+import os
 from pathlib import Path
 import re
+import tempfile
 
 from .catalog import CANONICAL_PARENTS, use_parameter_libraries
-from .forcefields import _element_for_mass, custom_xml, load_frcmod_bundle
+from .forcefields import _element_for_mass, check_bonded_coverage, load_frcmod_bundle, load_forcefield
 from .off import read_units
 
 _ELEMENT_Z = {
@@ -127,6 +128,84 @@ def _fix_off_elements(lib_path: Path, unit_name: str, type_to_z: dict[str, int])
     return fixed
 
 
+_ACE_ATOMS = (('HH31', 1), ('CH3', 6), ('HH32', 1), ('HH33', 1), ('C', 6), ('O', 8))
+_ACE_BONDS = (('HH31', 'CH3'), ('CH3', 'HH32'), ('CH3', 'HH33'), ('CH3', 'C'), ('C', 'O'))
+_NME_ATOMS = (('N', 7), ('H', 1), ('CH3', 6), ('HH31', 1), ('HH32', 1), ('HH33', 1))
+_NME_BONDS = (('N', 'H'), ('N', 'CH3'), ('CH3', 'HH31'), ('CH3', 'HH32'), ('CH3', 'HH33'))
+_CYX_ATOMS = (
+    ('N', 7), ('H', 1), ('CA', 6), ('HA', 1), ('CB', 6),
+    ('HB2', 1), ('HB3', 1), ('SG', 16), ('C', 6), ('O', 8),
+)
+_CYX_BONDS = (
+    ('N', 'H'), ('N', 'CA'), ('CA', 'HA'), ('CA', 'CB'), ('CA', 'C'),
+    ('CB', 'HB2'), ('CB', 'HB3'), ('CB', 'SG'), ('C', 'O'),
+)
+
+
+def _add_template_residue(top, chain, resname, atom_specs, bond_specs):
+    from openmm.app import Element
+    res = top.addResidue(resname, chain)
+    by_name = {
+        aname: top.addAtom(aname, Element.getByAtomicNumber(z), res)
+        for aname, z in atom_specs
+    }
+    for a, b in bond_specs:
+        top.addBond(by_name[a], by_name[b])
+    return by_name
+
+
+def _verify_templates_openmm(root: Path, entries: list[dict], mode: str) -> None:
+    """Verify every template via the runtime ff14SB load_forcefield + createSystem path."""
+    from openmm.app import NoCutoff, Topology
+
+    names = [e['name'] for e in entries]
+    with use_parameter_libraries(**{mode: root}):
+        ff = load_forcefield(root, 'ff14SB', implicit=False, names=names, mode=mode)
+        for entry in entries:
+            name = entry['name']
+            unit = read_units(root / f'{name}.lib')[name]
+            atom_specs = [(a['name'], int(a['atomic_number'])) for a in unit['atoms']]
+            bond_specs = [(unit['atoms'][i]['name'], unit['atoms'][j]['name']) for i, j in unit['bonds']]
+            top = Topology()
+            chain = top.addChain('A')
+            ace_atoms = None
+            if entry['context'] != 'n_terminal':
+                ace_atoms = _add_template_residue(top, chain, 'ACE', _ACE_ATOMS, _ACE_BONDS)
+            res_atoms = _add_template_residue(top, chain, name, atom_specs, bond_specs)
+            if ace_atoms is not None:
+                n_name = 'N' if 'N' in res_atoms else 'N1'
+                top.addBond(ace_atoms['C'], res_atoms[n_name])
+            if entry['context'] != 'c_terminal':
+                nme_atoms = _add_template_residue(top, chain, 'NME', _NME_ATOMS, _NME_BONDS)
+                c_name = 'C' if 'C' in res_atoms else 'C2'
+                top.addBond(res_atoms[c_name], nme_atoms['N'])
+            if entry.get('disulfide') or entry['parent'] == 'CYX':
+                chain_b = top.addChain('B')
+                b_ace = _add_template_residue(top, chain_b, 'ACE', _ACE_ATOMS, _ACE_BONDS)
+                b_cyx = _add_template_residue(top, chain_b, 'CYX', _CYX_ATOMS, _CYX_BONDS)
+                b_nme = _add_template_residue(top, chain_b, 'NME', _NME_ATOMS, _NME_BONDS)
+                top.addBond(b_ace['C'], b_cyx['N'])
+                top.addBond(b_cyx['C'], b_nme['N'])
+                top.addBond(res_atoms['SG'], b_cyx['SG'])
+            system = ff.createSystem(top, nonbondedMethod=NoCutoff)
+            check_bonded_coverage(system, top)
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    fd, tmp_name = tempfile.mkstemp(prefix='.' + path.name + '.', suffix='.tmp', dir=path.parent)
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+            handle.write(text)
+        tmp_path.replace(path)
+    except BaseException:
+        try:
+            tmp_path.unlink()
+        except OSError:
+            pass
+        raise
+
+
 def pack_library(
     directory: str | Path,
     *,
@@ -176,7 +255,7 @@ def pack_library(
             )
         digest = hashlib.sha256(lib_path.read_bytes()).hexdigest()
         entry.update(
-            status='RESP_capped_Amber_and_OpenMM_validated',
+            status='RESP_capped_Amber_and_OpenMM_validated' if verify_openmm else 'unverified',
             charge_e=round(q_sum, 6),
             library_sha256=digest,
             custom_chemistry=True,
@@ -193,17 +272,27 @@ def pack_library(
         'allow_partial': bool(allow_partial),
         'templates': entries,
     }
+    manifest_text = json.dumps(manifest, indent=2) + '\n'
     manifest_path = root / 'manifest.json'
-    manifest_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
 
     verified = False
     if verify_openmm:
-        from openmm.app import ForceField
-        names = [e['name'] for e in entries]
-        with use_parameter_libraries(**{mode: root}):
-            xml_text = custom_xml(root, 'ff14SB', names=names, mode=mode)
-            ForceField('amber14/protein.ff14SB.xml', io.StringIO(xml_text))
-        verified = True
+        previous_manifest = manifest_path.read_bytes() if manifest_path.is_file() else None
+        _atomic_write_text(manifest_path, manifest_text)
+        try:
+            _verify_templates_openmm(root, entries, mode)
+            verified = True
+        except BaseException:
+            if previous_manifest is not None:
+                manifest_path.write_bytes(previous_manifest)
+            else:
+                try:
+                    manifest_path.unlink()
+                except OSError:
+                    pass
+            raise
+    else:
+        _atomic_write_text(manifest_path, manifest_text)
 
     return dict(
         directory=str(root),
