@@ -490,7 +490,13 @@ def _apply_toml_config(command, argv, args, *, subname: str):
 
 def _saved_run_metadata(output):
     out = Path(output)
-    for candidate in (out / 'RUN.json', out / 'MIX_RUN.json', out / 'stage1' / 'RUN.json'):
+    candidates = (
+        out / 'RUN.json',
+        out / 'MIX_RUN.json',
+        out / 'internal' / 'stage1_cationize' / 'RUN.json',
+        out / 'internal' / 'stage1_anionize' / 'RUN.json',
+    )
+    for candidate in candidates:
         if candidate.is_file():
             try:
                 return json.loads(candidate.read_text(encoding='utf-8'))

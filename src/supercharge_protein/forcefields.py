@@ -73,12 +73,21 @@ _FRCMOD_ANGLE_RE = re.compile(
 )
 _FRCMOD_DIHE_RE = re.compile(
     rf'^([A-Za-z0-9*+ ]{{2}})-([A-Za-z0-9*+ ]{{2}})-([A-Za-z0-9*+ ]{{2}})-([A-Za-z0-9*+ ]{{2}})'
-    rf'\s+(\d+)\s+({_FRCMOD_FLOAT})\s+({_FRCMOD_FLOAT})\s+({_FRCMOD_FLOAT})'
+    rf'\s+({_FRCMOD_FLOAT})\s+({_FRCMOD_FLOAT})\s+({_FRCMOD_FLOAT})\s+({_FRCMOD_FLOAT})'
 )
 _FRCMOD_IMPROPER_RE = re.compile(
     rf'^([A-Za-z0-9*+ ]{{2}})-([A-Za-z0-9*+ ]{{2}})-([A-Za-z0-9*+ ]{{2}})-([A-Za-z0-9*+ ]{{2}})'
     rf'\s+({_FRCMOD_FLOAT})\s+({_FRCMOD_FLOAT})\s+({_FRCMOD_FLOAT})'
 )
+_FRCMOD_HEADERS = {
+    'MASS': 'MASS',
+    'BOND': 'BOND',
+    'ANGL': 'ANGLE',
+    'DIHE': 'DIHE',
+    'IMPR': 'IMPROPER',
+    'NONB': 'NONB',
+}
+_FRCMOD_SKIP_HEADERS = {'HBON', 'CMAP', 'MOD4', 'REMA', 'END'}
 
 
 def _parse_frcmod(path):
@@ -92,10 +101,11 @@ def _parse_frcmod(path):
         if not stripped:
             continue
         head = stripped.split()[0].upper()
-        if head in ('MASS', 'BOND', 'ANGLE', 'DIHE', 'IMPROPER', 'NONB', 'NONBON'):
-            current = 'NONB' if head == 'NONBON' else head
+        head4 = head[:4]
+        if head4 in _FRCMOD_HEADERS and '-' not in head:
+            current = _FRCMOD_HEADERS[head4]
             continue
-        if head in ('REMARK', 'END'):
+        if (head in _FRCMOD_SKIP_HEADERS or head4 in _FRCMOD_SKIP_HEADERS) and '-' not in head:
             current = None
             continue
         if not current:
@@ -124,9 +134,12 @@ def _parse_frcmod(path):
             m = _FRCMOD_DIHE_RE.match(line)
             if not m:
                 raise ValueError(f'{path.name}:{lineno}: malformed DIHE entry: {stripped!r}')
+            idivf = float(m.group(5))
+            if idivf <= 0:
+                raise ValueError(f'{path.name}:{lineno}: DIHE divisor must be positive: {stripped!r}')
             sections['DIHE'].append((
                 (m.group(1).strip(), m.group(2).strip(), m.group(3).strip(), m.group(4).strip()),
-                int(m.group(5)), float(m.group(6)), float(m.group(7)), float(m.group(8)),
+                idivf, float(m.group(6)), float(m.group(7)), float(m.group(8)),
             ))
         elif current == 'IMPROPER':
             m = _FRCMOD_IMPROPER_RE.match(line)

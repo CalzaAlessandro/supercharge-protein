@@ -17,6 +17,12 @@ from .topology import inspect_structure
 LOG = logging.getLogger(__name__)
 
 
+def _umask_file_mode() -> int:
+    umask = os.umask(0o022)
+    os.umask(umask)
+    return 0o666 & ~umask
+
+
 def write_json(path, value, *, compact=False):
     """Write ``value`` atomically via a temp file without overwriting existing targets."""
     path = Path(path)
@@ -25,6 +31,7 @@ def write_json(path, value, *, compact=False):
     fd, tmp_name = tempfile.mkstemp(prefix='.' + path.name + '.', suffix='.tmp', dir=path.parent)
     temporary = Path(tmp_name)
     try:
+        os.fchmod(fd, _umask_file_mode())
         with os.fdopen(fd, 'w', encoding='utf-8') as handle:
             if compact:
                 json.dump(value, handle, separators=(',', ':'), allow_nan=False)

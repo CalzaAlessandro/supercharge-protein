@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from pathlib import Path
+import stat
 import tempfile
 import tomllib
 import unittest
@@ -50,7 +52,7 @@ class TestReviewFixes(unittest.TestCase):
             )
             mutated, _, _ = workflow._mutate(
                 struct, initial_info, cand, cat_params / f"{cand.target_spec['name']}.lib",
-                cfg, reference, relax=False,
+                cfg, reference, relax=True, directory=Path(td) / 'min',
             )
         current = topology.inspect_structure(mutated, mode='cationize')
 
@@ -106,15 +108,21 @@ class TestReviewFixes(unittest.TestCase):
                 'Test frcmod\n'
                 'MASS\n'
                 'XC 12.01 0.878\n'
+                'ANGL\n'
+                'XC-CT-HC   50.0   109.5\n'
                 'DIHE\n'
-                'XC-CT-CT-HC   1   1.5E-01   0.0   3.0\n'
-                'IMPROPER\n'
+                'XC-CT-CT-HC   1.0   1.5E-01   0.0   3.0\n'
+                'IMPR\n'
                 'CT-CT-XC-O    1.05E+01   180.0   2.0\n'
+                'HBON\n'
+                'HW OW 0.0 0.0\n'
                 'NONB\n'
                 'XC 1.9080 0.1094\n',
                 encoding='utf-8',
             )
             parsed = forcefields._parse_frcmod(good)
+            self.assertEqual(len(parsed['ANGLE']), 1)
+            self.assertAlmostEqual(parsed['DIHE'][0][1], 1.0)
             self.assertAlmostEqual(parsed['DIHE'][0][2], 0.15)
             self.assertAlmostEqual(parsed['IMPROPER'][0][1], 10.5)
 
@@ -150,38 +158,57 @@ class TestReviewFixes(unittest.TestCase):
             self.assertIsNone(propers[0].get('periodicity3'))
 
     def test_m3_pack_library_no_verify_status_and_rollback_on_failure(self):
-        """M3: --no-verify marks unverified; failed OpenMM createSystem rolls back manifest.json."""
-        cat_lib = resources.default_parameters('cationize') / 'ASC.lib'
+        """M3: --no-verify marks unverified; verify_openmm passes with frcmod and rolls back manifest on failure."""
+        cat_dir = resources.default_parameters('cationize')
+        lyt_lib = cat_dir / 'LYT.lib'
+        cat_frcmod = cat_dir / 'cationize_torsions.frcmod'
         with tempfile.TemporaryDirectory() as td:
             td_path = Path(td)
             # 1. --no-verify writes status='unverified'
             lib_noverify = td_path / 'noverify'
             lib_noverify.mkdir()
-            (lib_noverify / 'ASC.lib').write_bytes(cat_lib.read_bytes())
+            (lib_noverify / 'LYT.lib').write_bytes(lyt_lib.read_bytes())
             pack_library.pack_library(
                 lib_noverify,
                 mode='cationize',
-                template_specs=['ASC:ASP:internal:side:+1'],
+                template_specs=['LYT:LYS:c_terminal:terminal:+2'],
                 allow_partial=True,
                 verify_openmm=False,
             )
             manifest = json.loads((lib_noverify / 'manifest.json').read_text(encoding='utf-8'))
             self.assertEqual(manifest['templates'][0]['status'], 'unverified')
 
-            # 2. Undefined custom atom type (no frcmod) fails verify_openmm and leaves NO manifest.json
+            # 2. Valid library WITH frcmod passes runtime ff14SB createSystem + bonded coverage check
+            lib_ok = td_path / 'valid'
+            lib_ok.mkdir()
+            (lib_ok / 'LYT.lib').write_bytes(lyt_lib.read_bytes())
+            (lib_ok / 'cationize_torsions.frcmod').write_bytes(cat_frcmod.read_bytes())
+            report = pack_library.pack_library(
+                lib_ok,
+                mode='cationize',
+                template_specs=['LYT:LYS:c_terminal:terminal:+2'],
+                allow_partial=True,
+                verify_openmm=True,
+            )
+            self.assertTrue(report['verified_openmm_ff14sb'])
+            manifest_ok = json.loads((lib_ok / 'manifest.json').read_text(encoding='utf-8'))
+            self.assertEqual(manifest_ok['templates'][0]['status'], 'RESP_capped_Amber_and_OpenMM_validated')
+
+            # 3. Missing frcmod fails createSystem and rolls back pre-existing manifest.json cleanly
             lib_broken = td_path / 'broken'
             lib_broken.mkdir()
-            # ASC.lib uses custom type JC; without cationize_torsions.frcmod, ff14SB createSystem must fail
-            (lib_broken / 'ASC.lib').write_bytes(cat_lib.read_bytes())
+            (lib_broken / 'LYT.lib').write_bytes(lyt_lib.read_bytes())
+            prior = '{"sentinel": true}\n'
+            (lib_broken / 'manifest.json').write_text(prior, encoding='utf-8')
             with self.assertRaises(Exception):
                 pack_library.pack_library(
                     lib_broken,
                     mode='cationize',
-                    template_specs=['ASC:ASP:internal:side:+1'],
+                    template_specs=['LYT:LYS:c_terminal:terminal:+2'],
                     allow_partial=True,
                     verify_openmm=True,
                 )
-            self.assertFalse((lib_broken / 'manifest.json').exists())
+            self.assertEqual((lib_broken / 'manifest.json').read_text(encoding='utf-8'), prior)
 
     def test_m4_amber_bundle_supports_halogens_and_phosphorus(self):
         """M4: amber_bundle resolves F/P/Cl/Br/I without KeyError and raises ValueError on invalid Z."""
@@ -259,6 +286,11 @@ class TestReviewFixes(unittest.TestCase):
             self.assertEqual(list(td_path.glob('*.tmp')), [])
             checkpoints.write_json(target, {'ok': 1})
             self.assertEqual(json.loads(target.read_text(encoding='utf-8')), {'ok': 1})
+            # File permissions respect umask (not owner-only 0o600)
+            umask = os.umask(0o022)
+            os.umask(umask)
+            expected_mode = 0o666 & ~umask
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), expected_mode)
 
     def test_h1_and_l4_mix_alternate_resume_checks_full_signature_and_records_mixed_dir(self):
         """H1 & L4: alternate mix rejects modified restraint_k on resume and records mixed_parameters_dir."""
@@ -282,6 +314,9 @@ class TestReviewFixes(unittest.TestCase):
                 restraint_kcal_A2=10.0,
             )
             workflow.run_mix(base_cfg)
+            # H1: unchanged config resumes cleanly without error
+            resumed = workflow.run_mix(base_cfg)
+            self.assertEqual(resumed['order'], 'alternate')
             # L4: baseline STEP_COMPLETE.json records mixed_parameters_dir
             bmeta = json.loads((out / 'internal' / 'baseline' / 'STEP_COMPLETE.json').read_text(encoding='utf-8'))
             self.assertIsNotNone(bmeta.get('mixed_parameters_dir'))

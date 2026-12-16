@@ -192,9 +192,12 @@ def _verify_templates_openmm(root: Path, entries: list[dict], mode: str) -> None
 
 
 def _atomic_write_text(path: Path, text: str) -> None:
+    umask = os.umask(0o022)
+    os.umask(umask)
     fd, tmp_name = tempfile.mkstemp(prefix='.' + path.name + '.', suffix='.tmp', dir=path.parent)
     tmp_path = Path(tmp_name)
     try:
+        os.fchmod(fd, 0o666 & ~umask)
         with os.fdopen(fd, 'w', encoding='utf-8') as handle:
             handle.write(text)
         tmp_path.replace(path)
@@ -233,66 +236,76 @@ def pack_library(
     entries = []
     seen_names = set()
     total_fixed_elements = 0
-    for raw_spec in template_specs:
-        entry = parse_template_spec(raw_spec)
-        name = entry['name']
-        if name in seen_names:
-            raise ValueError(f'Duplicate --template entry for {name}')
-        seen_names.add(name)
-        lib_path = root / f'{name}.lib'
-        if not lib_path.is_file():
-            raise FileNotFoundError(f'Missing Amber OFF library file: {lib_path}')
-        total_fixed_elements += _fix_off_elements(lib_path, name, type_to_z)
-        units = read_units(lib_path)
-        if name not in units:
-            raise ValueError(f'{lib_path.name} does not define OFF unit {name!r} (found: {sorted(units)})')
-        unit = units[name]
-        q_sum = sum(float(a['initial_template_charge_e']) for a in unit['atoms'])
-        if abs(q_sum - entry['formal_charge']) > 1e-4:
-            raise ValueError(
-                f'{name}.lib charge sum is {q_sum:+.6f} e, which differs from declared formal charge '
-                f'{entry["formal_charge"]:+d} e by more than 1e-4 e'
+    lib_backups: dict[Path, bytes] = {}
+    try:
+        for raw_spec in template_specs:
+            entry = parse_template_spec(raw_spec)
+            name = entry['name']
+            if name in seen_names:
+                raise ValueError(f'Duplicate --template entry for {name}')
+            seen_names.add(name)
+            lib_path = root / f'{name}.lib'
+            if not lib_path.is_file():
+                raise FileNotFoundError(f'Missing Amber OFF library file: {lib_path}')
+            lib_backups[lib_path] = lib_path.read_bytes()
+            total_fixed_elements += _fix_off_elements(lib_path, name, type_to_z)
+            units = read_units(lib_path)
+            if name not in units:
+                raise ValueError(f'{lib_path.name} does not define OFF unit {name!r} (found: {sorted(units)})')
+            unit = units[name]
+            q_sum = sum(float(a['initial_template_charge_e']) for a in unit['atoms'])
+            if abs(q_sum - entry['formal_charge']) > 1e-4:
+                raise ValueError(
+                    f'{name}.lib charge sum is {q_sum:+.6f} e, which differs from declared formal charge '
+                    f'{entry["formal_charge"]:+d} e by more than 1e-4 e'
+                )
+            digest = hashlib.sha256(lib_path.read_bytes()).hexdigest()
+            entry.update(
+                status='RESP_capped_Amber_and_OpenMM_validated' if verify_openmm else 'unverified',
+                charge_e=round(q_sum, 6),
+                library_sha256=digest,
+                custom_chemistry=True,
             )
-        digest = hashlib.sha256(lib_path.read_bytes()).hexdigest()
-        entry.update(
-            status='RESP_capped_Amber_and_OpenMM_validated' if verify_openmm else 'unverified',
-            charge_e=round(q_sum, 6),
-            library_sha256=digest,
-            custom_chemistry=True,
-        )
-        if name in ions_by_name:
-            entry['fixed_ions'] = ions_by_name[name]
-        entries.append(entry)
+            if name in ions_by_name:
+                entry['fixed_ions'] = ions_by_name[name]
+            entries.append(entry)
 
-    manifest = {
-        'schema': 1,
-        'mode': mode,
-        'forcefield': 'ff14SB-compatible',
-        'custom_chemistry': True,
-        'allow_partial': bool(allow_partial),
-        'templates': entries,
-    }
-    manifest_text = json.dumps(manifest, indent=2) + '\n'
-    manifest_path = root / 'manifest.json'
+        manifest = {
+            'schema': 1,
+            'mode': mode,
+            'forcefield': 'ff14SB-compatible',
+            'custom_chemistry': True,
+            'allow_partial': bool(allow_partial),
+            'templates': entries,
+        }
+        manifest_text = json.dumps(manifest, indent=2) + '\n'
+        manifest_path = root / 'manifest.json'
 
-    verified = False
-    if verify_openmm:
-        previous_manifest = manifest_path.read_bytes() if manifest_path.is_file() else None
-        _atomic_write_text(manifest_path, manifest_text)
-        try:
-            _verify_templates_openmm(root, entries, mode)
-            verified = True
-        except BaseException:
-            if previous_manifest is not None:
-                manifest_path.write_bytes(previous_manifest)
-            else:
-                try:
-                    manifest_path.unlink()
-                except OSError:
-                    pass
-            raise
-    else:
-        _atomic_write_text(manifest_path, manifest_text)
+        verified = False
+        if verify_openmm:
+            previous_manifest = manifest_path.read_bytes() if manifest_path.is_file() else None
+            _atomic_write_text(manifest_path, manifest_text)
+            try:
+                _verify_templates_openmm(root, entries, mode)
+                verified = True
+            except BaseException:
+                if previous_manifest is not None:
+                    manifest_path.write_bytes(previous_manifest)
+                else:
+                    try:
+                        manifest_path.unlink()
+                    except OSError:
+                        pass
+                raise
+        else:
+            _atomic_write_text(manifest_path, manifest_text)
+    except BaseException:
+        for path, raw_bytes in lib_backups.items():
+            try:
+                path.write_bytes(raw_bytes)
+            except OSError:
+                pass
+        raise
 
     return dict(
         directory=str(root),
