@@ -26,8 +26,8 @@ From: mambaorg/micromamba:2.0
 %post
     export MAMBA_ROOT_PREFIX=/opt/conda
     micromamba install -y -n base -c conda-forge --strict-channel-priority \
-        python=3.12 numpy>=1.26 scipy>=1.11 "openmm>=8.6,<8.7" \
-        "pdbfixer>=1.12,<2" parmed>=4.3 "propka>=3.5,<4" \
+        python=3.12 "numpy>=1.26" "scipy>=1.11" "openmm>=8.6,<8.7" \
+        "pdbfixer>=1.12,<2" "parmed>=4.3" "propka>=3.5,<4" \
         apbs ambertools rdkit pip
     micromamba clean --all --yes
     /opt/conda/bin/pip install --no-cache-dir --no-deps /opt/supercharge-protein

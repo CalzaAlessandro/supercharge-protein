@@ -258,8 +258,8 @@ def validate_inputs(config: WorkflowConfig):
             ranking='relaxed' if config.relaxed_ranking else 'planned',
             replay_order_sha256=_sha(replay) if replay else None,
         )
-    if config.companion_parameters_dir is not None:
-        comp = Path(config.companion_parameters_dir).resolve()
+    comp = config.resolved_companion_parameters()
+    if comp is not None:
         if not (comp / 'manifest.json').is_file():
             raise FileNotFoundError(comp / 'manifest.json')
         signature['companion_parameters_dir'] = str(comp)
@@ -267,8 +267,8 @@ def validate_inputs(config: WorkflowConfig):
             p.name: _sha(p) for p in sorted(comp.iterdir())
             if p.is_file() and p.suffix in {'.lib', '.json', '.xml', '.csv', '.frcmod'}
         }
-    if config.mixed_parameters_dir is not None:
-        mp = Path(config.mixed_parameters_dir).resolve()
+    mp = config.resolved_mixed_parameters()
+    if mp is not None:
         if not (mp / 'manifest.json').is_file():
             raise FileNotFoundError(mp / 'manifest.json')
         signature['mixed_parameters_dir'] = str(mp)
@@ -2132,20 +2132,26 @@ def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label:
             cat_rows = [committed[s][1]['selection'] for s in sorted(committed) if s and committed[s][1].get('mode') == 'cationize']
             ani_rows = [committed[s][1]['selection'] for s in sorted(committed) if s and committed[s][1].get('mode') == 'anionize']
             if cat_rows:
+                cat_target = root / 'SITE_ORDER_CATIONIZE.csv'
+                if cat_target.is_symlink():
+                    raise WorkflowError('Unsafe symlink at SITE_ORDER_CATIONIZE.csv')
                 fd, tmp = _checkpoints._open_unique_temp(root, '.SITE_ORDER_CATIONIZE.csv')
                 try:
                     with os.fdopen(fd, 'w', encoding='utf-8') as fh:
                         fh.write(site_selection.render_site_order(cat_rows, mode='cationize', renumber=True))
-                    tmp.replace(root / 'SITE_ORDER_CATIONIZE.csv')
+                    tmp.replace(cat_target)
                 except BaseException:
                     tmp.unlink(missing_ok=True)
                     raise
             if ani_rows:
+                ani_target = root / 'SITE_ORDER_ANIONIZE.csv'
+                if ani_target.is_symlink():
+                    raise WorkflowError('Unsafe symlink at SITE_ORDER_ANIONIZE.csv')
                 fd, tmp = _checkpoints._open_unique_temp(root, '.SITE_ORDER_ANIONIZE.csv')
                 try:
                     with os.fdopen(fd, 'w', encoding='utf-8') as fh:
                         fh.write(site_selection.render_site_order(ani_rows, mode='anionize', renumber=True))
-                    tmp.replace(root / 'SITE_ORDER_ANIONIZE.csv')
+                    tmp.replace(ani_target)
                 except BaseException:
                     tmp.unlink(missing_ok=True)
                     raise

@@ -201,19 +201,21 @@ OUTPUT/
 │   ├── protein.pdb
 │   ├── system.xml / state.json
 │   └── exports/              # Requested Amber, OpenMM, and/or split GROMACS files
-├── 25/  50/  75/  100/       # Requested cumulative checkpoints (hardlinked where identical)
-└── steps/                    # Step-level checkpoints for verified resume
+├── 25/  50/  75/  100/       # Requested cumulative checkpoints (independent copies)
+└── internal/steps/           # Step-level checkpoints for verified resume
 ```
 
 ### Mixed runs (`mix`)
 
-- **`--order alternate`:** writes `0/`, `steps/`, `alt_cat<C>_ani<A>/` (with
-  `protein.pdb` and `exports/`), `MIX_SITE_ORDER.csv`, `MIX_COMPLETE.json`,
-  `run.toml`, and `residue_templates/` (containing all three libraries:
-  `cationize/`, `anionize/`, and `mixed/`).
-- **`--order cationize-first` / `anionize-first`:** writes `stage1/` (full
-  first-chemistry run), `stage2/` (second-chemistry run starting from the
-  `stage1` OpenMM XML/JSON state), `MIX_COMPLETE.json`, `run.toml`, and
+- **`--order alternate`:** writes `0/`, `alt_cat<C>_ani<A>/` (with
+  `protein.pdb` and `exports/`), `MIX_SITE_ORDER.csv`,
+  `SITE_ORDER_CATIONIZE.csv`, `SITE_ORDER_ANIONIZE.csv`, `MIX_COMPLETE.json`,
+  `run.toml`, `internal/steps/`, and `residue_templates/` (containing all three
+  libraries: `cationize/`, `anionize/`, and `mixed/`).
+- **`--order cationize-first` / `anionize-first`:** writes `0/`, the first-stage
+  and combined final stage directories, `SITE_ORDER_CATIONIZE.csv`,
+  `SITE_ORDER_ANIONIZE.csv`, `MIX_COMPLETE.json`, `run.toml`,
+  `internal/stage1_<mode>/` & `internal/stage2_<mode>/`, and
   `residue_templates/`.
 
 ### Resume guarantees

@@ -15,5 +15,4 @@ dependencies:
   - rdkit
   - pip
   - pip:
-      - --no-deps
       - git+https://github.com/CalzaAlessandro/supercharge-protein.git

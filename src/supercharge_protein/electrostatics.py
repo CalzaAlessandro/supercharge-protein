@@ -21,7 +21,10 @@ from scipy.ndimage import map_coordinates
 
 from ._hashing import sha256_file as _sha_file
 
-_DX_NUM_LINE_RE = re.compile(r'^[\s0-9eE+\-\.]+$')
+_DX_NUM_LINE_RE = re.compile(
+    r'^\s*(?:[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)'
+    r'(?:\s+[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)*\s*$'
+)
 
 
 class APBSError(RuntimeError):

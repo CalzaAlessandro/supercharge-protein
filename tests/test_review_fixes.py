@@ -402,15 +402,16 @@ class TestReviewFixes(unittest.TestCase):
             grid = electrostatics.read_dx(dx_ok)
             self.assertAlmostEqual(float(grid.sample([[0.5, 0.5, 0.5]])[0]), 3.5, places=12)
             dx_bad = td_path / 'bad.dx'
-            dx_bad.write_text(
-                'object 1 class gridpositions counts 2 1 1\n'
-                'origin 0 0 0\ndelta 1 0 0\ndelta 0 1 0\ndelta 0 0 1\n'
-                'object 3 class array type double rank 0 items 2 data follows\n'
-                '1.0 1.2.3\n',
-                encoding='utf-8',
-            )
-            with self.assertRaisesRegex(ValueError, 'Truncated or invalid DX values'):
-                electrostatics.read_dx(dx_bad)
+            for bad_tok in ('1.2.3', '2e-', '1-2', '3.0e', '.'):
+                dx_bad.write_text(
+                    'object 1 class gridpositions counts 2 1 1\n'
+                    'origin 0 0 0\ndelta 1 0 0\ndelta 0 1 0\ndelta 0 0 1\n'
+                    'object 3 class array type double rank 0 items 2 data follows\n'
+                    f'1.0 {bad_tok}\n',
+                    encoding='utf-8',
+                )
+                with self.assertRaisesRegex(ValueError, 'Truncated or invalid DX values'):
+                    electrostatics.read_dx(dx_bad)
 
             # 5. Preflight does not warn missing_terminal_oxygen on C-terminal LYM
             lym_pdb = td_path / 'lym.pdb'
@@ -464,6 +465,58 @@ class TestReviewFixes(unittest.TestCase):
                 encoding='utf-8',
             )
             self.assertEqual(site_selection.read_site_order(csv_so), ['r1:chain=A:pdb=1:group=side'])
+
+    def test_astra_fixes_autodetected_companion_frcmod_resume_and_packaging(self):
+        """Astra audit fixes: auto-detected companion .frcmod edits invalidate resume; container/conda files are valid."""
+        import re
+        import shutil
+
+        # 1. Packaging hygiene: quoted constraints in Dockerfile/apptainer.def and no --no-deps in conda pip lists
+        for container_file in (REPO_ROOT / 'Dockerfile', REPO_ROOT / 'apptainer.def'):
+            text = container_file.read_text(encoding='utf-8')
+            for line in text.splitlines():
+                if 'micromamba install' in line or 'numpy' in line or 'scipy' in line or 'parmed' in line:
+                    self.assertIsNone(
+                        re.search(r'(?:^|\s)[A-Za-z0-9_-]+[<>]=?[0-9]', line),
+                        f'Unquoted version constraint in {container_file.name}: {line}',
+                    )
+        for env_file in (REPO_ROOT / 'environment.yml', REPO_ROOT / 'environment-full.yml'):
+            self.assertNotIn('--no-deps', env_file.read_text(encoding='utf-8'))
+
+        # 2. Mutating an auto-detected companion .frcmod invalidates single-mode resume
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            params_copy = td_path / 'parameters'
+            shutil.copytree(REPO_ROOT / 'parameters', params_copy)
+            out_cat = td_path / 'cat_run'
+            workflow.run(workflow.WorkflowConfig(
+                output_dir=out_cat,
+                parameters_dir=params_copy / 'cationize',
+                pdb_path=MIX_PEPTIDE,
+                mode='cationize',
+                percentages=('100',),
+                platform='CPU',
+                threads=1,
+                formats=('openmm',),
+            ))
+            out_ani = td_path / 'ani_cross'
+            ani_cfg = workflow.WorkflowConfig(
+                output_dir=out_ani,
+                parameters_dir=params_copy / 'anionize',
+                topology_path=out_cat / '100' / 'exports' / 'system.xml',
+                coordinates_path=out_cat / '100' / 'exports' / 'state.json',
+                mode='anionize',
+                percentages=('0',),
+                platform='CPU',
+                threads=1,
+                formats=('openmm',),
+            )
+            workflow.run(ani_cfg)
+            # Mutate the auto-detected sibling cationize_torsions.frcmod
+            frcmod = params_copy / 'cationize' / 'cationize_torsions.frcmod'
+            frcmod.write_text(frcmod.read_text(encoding='utf-8') + '\n', encoding='utf-8')
+            with self.assertRaisesRegex(workflow.WorkflowError, 'Existing run inputs or settings differ'):
+                workflow.run(ani_cfg)
 
 
 if __name__ == '__main__':
