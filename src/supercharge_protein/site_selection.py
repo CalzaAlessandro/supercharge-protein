@@ -329,24 +329,41 @@ def _check_steps(values):
         raise ValueError('Site order steps must be consecutive from 1')
 
 
+def _strip_unquoted_comment(line: str) -> str:
+    """Strip an unquoted '#' comment while preserving '#' inside double-quoted CSV fields."""
+    in_quotes = False
+    i = 0
+    length = len(line)
+    while i < length:
+        ch = line[i]
+        if ch == '"':
+            if in_quotes and i + 1 < length and line[i + 1] == '"':
+                i += 2
+                continue
+            in_quotes = not in_quotes
+        elif ch == '#' and not in_quotes:
+            return line[:i].strip()
+        i += 1
+    return line.strip()
+
+
 def read_site_order(path):
     """Read a site order from ``SITE_ORDER.csv``, a custom CSV, or a plain-text list."""
     file_path = Path(path)
     raw_text = file_path.read_text(encoding='utf-8-sig')
-    non_comment_lines = []
+    content_lines = []
     for line_no, raw in enumerate(raw_text.splitlines(), 1):
-        stripped = raw.strip()
-        if not stripped or stripped.startswith('#'):
-            continue
-        non_comment_lines.append((line_no, raw))
-    if not non_comment_lines:
+        stripped = _strip_unquoted_comment(raw)
+        if stripped:
+            content_lines.append((line_no, stripped))
+    if not content_lines:
         if file_path.suffix.lower() == '.csv':
             raise ValueError('A site order file needs the columns step and candidate_id, or a residue column')
         raise ValueError('Site order file contains no sites')
-    first_line = non_comment_lines[0][1].strip()
+    first_line = content_lines[0][1]
     is_csv = file_path.suffix.lower() == '.csv' or ',' in first_line
     if is_csv:
-        csv_text = '\n'.join(line for _, line in non_comment_lines) + '\n'
+        csv_text = '\n'.join(line for _, line in content_lines) + '\n'
         reader = csv.DictReader(io.StringIO(csv_text))
         raw_fields = reader.fieldnames or []
         fields = [name.strip().lower() for name in raw_fields]
@@ -391,10 +408,7 @@ def read_site_order(path):
         return specs
 
     specs = []
-    for line_no, raw in non_comment_lines:
-        text = raw.split('#', 1)[0].strip()
-        if not text:
-            continue
+    for line_no, text in content_lines:
         context = f'Site order line {line_no}'
         if ',' in text:
             raise ValueError(f'{context}: unexpected comma in plain-text site order (add a CSV header such as chain,residue,group)')

@@ -52,7 +52,10 @@ def write_json(path, value, *, compact=False):
                 raise FileExistsError(path) from exc
             temporary.replace(path)
         else:
-            temporary.unlink()
+            try:
+                temporary.unlink()
+            except OSError:
+                pass
     except BaseException:
         try:
             temporary.unlink()

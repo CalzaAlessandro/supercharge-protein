@@ -119,7 +119,7 @@ non-standard residues silently.
 | `-v`, `--verbose` | all | Enable debug-level logging | `False` |
 | `-c`, `--config PATH` | all | Load TOML config (CLI flags override file values) | `None` |
 | `--init-config PATH` | all | Write annotated TOML template to `PATH` and exit | `None` |
-| `--write-config PATH` | all | Save resolved settings to `PATH` (`OUTPUT/run.toml` always saved) | `None` |
+| `--write-config PATH` | all | Save resolved settings to `PATH` (`OUTPUT/run.toml` saved on completion) | `None` |
 
 ### Advanced physics, ranking, and minimization options
 

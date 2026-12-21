@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 
 
 def download(url):
-    request = Request(url, headers={'User-Agent': 'supercharge-protein/0.1'})
+    request = Request(url, headers={'User-Agent': 'supercharge-protein/1.0.0'})
     try:
         with urlopen(request, timeout=30) as response:
             content = response.read(25 * 1024 * 1024 + 1)

@@ -2,9 +2,9 @@
 
 ## Contents
 
-- [1.0.0 (2026-12-13)](#100-2026-12-13)
+- [1.0.0 (2026-12-21)](#100-2026-12-21)
 
-## 1.0.0 (2026-12-13)
+## 1.0.0 (2026-12-21)
 
 - Initial unified release combining `cationize-protein v1.2.0` (`32` RESP
   templates + `JC` torsion frcmod) and `anionize-protein v1.0.0` (`28` RESP

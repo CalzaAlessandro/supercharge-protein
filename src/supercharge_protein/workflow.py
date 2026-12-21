@@ -192,6 +192,7 @@ def validate_inputs(config: WorkflowConfig):
         'amber_bundle.py', 'protonation.py', 'native_states.py', 'preflight.py',
         'gromacs_export.py', 'residue_library.py', '_hashing.py', '_placement.py',
         'site_selection.py', 'resources.py', 'dependencies.py',
+        'electrostatics.py', 'potential_solvers.py', 'initial_histidines.py',
     ]
     signature = dict(
         schema_version=2,
@@ -235,7 +236,6 @@ def validate_inputs(config: WorkflowConfig):
             raise WorkflowError(f'{config.solver.upper()} executable is unavailable: {apbs_cfg.executable}')
         settings = asdict(apbs_cfg)
         settings['executable'] = str(Path(executable).resolve()) if executable else None
-        impl_files.extend(['electrostatics.py', 'potential_solvers.py'])
         signature.update(
             apbs=settings,
             apbs_sha256=_sha(executable) if executable else None,

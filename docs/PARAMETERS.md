@@ -168,25 +168,28 @@ across `ff14SB` and `ff19SB` yields an `N–C1–C2–N3` trans population of
 reference (`4.6%`).
 
 For anionization (`LSU` vs native `LYS` and `ASP` across `ff14SB` and `ff19SB`),
-`3 × 20 ns` (`60 ns` per system, `360 ns` total, mean ± sample SD, `ddof=1`)
-explicit-water dipeptide MD confirms that the fitted `ZC` torsion terms preserve
-both backbone transferability and local side-chain conformational balance:
+`3 × 20 ns` (`60 ns` per system, `360 ns` total, mean ± sample SD across
+`n = 3` replicas, `ddof=1`) explicit-water dipeptide MD summarizes backbone
+transferability, side-chain sampling, and carboxylate hydration for the fitted
+`ZC` torsion parameters:
 
-- **Backbone (`φ`/`ψ`):** `LSU` tracks native `LYS` closely across the `ff14SB`
-  to `ff19SB` transition (`ff14SB`: `α_R = 19.3 ± 6.5%`, `PPII = 59.5 ± 4.6%`,
-  `β = 14.8 ± 3.2%`, vs `LYS` `25.1 ± 0.2%`, `52.6 ± 1.4%`, `13.4 ± 2.2%`;
-  `ff19SB`: `α_R = 18.3 ± 3.4%`, `PPII = 42.6 ± 5.9%`, `β = 28.3 ± 2.8%`, vs
-  `LYS` `26.7 ± 0.6%`, `32.3 ± 1.4%`, `24.1 ± 3.1%`), with `α_L = 0.0 ± 0.0%`.
-- **Side-chain `χ₁` and `ZC` torsions:** `LSU` maintains native-like `χ₁`
-  sampling (`ff14SB`: `g⁻ = 48.9 ± 5.5%`, `t = 34.2 ± 10.5%`,
+- **Backbone (`φ`/`ψ`):** `LSU` follows the same `ff14SB` to `ff19SB` trend as
+  native `LYS` (`PPII` decreases while `β` increases), with moderate population
+  offsets across `n = 3` replicas (`ff14SB`: `α_R = 19.3 ± 6.5%`,
+  `PPII = 59.5 ± 4.6%`, `β = 14.8 ± 3.2%`, vs `LYS` `25.1 ± 0.2%`,
+  `52.6 ± 1.4%`, `13.4 ± 2.2%`; `ff19SB`: `α_R = 18.3 ± 3.4%`,
+  `PPII = 42.6 ± 5.9%`, `β = 28.3 ± 2.8%`, vs `LYS` `26.7 ± 0.6%`,
+  `32.3 ± 1.4%`, `24.1 ± 3.1%`), and `α_L = 0.0 ± 0.0%`.
+- **Side-chain `χ₁`, `ZC` torsions, and hydration:** `LSU` samples all three
+  `χ₁` states (`ff14SB`: `g⁻ = 48.9 ± 5.5%`, `t = 34.2 ± 10.5%`,
   `g⁺ = 16.8 ± 14.8%`; `ff19SB`: `g⁻ = 46.8 ± 6.8%`, `t = 46.3 ± 6.7%`,
-  `g⁺ = 6.9 ± 10.5%`), samples all three `tA` (`CD–CE–NZ–S1`, `ZC`) rotamers
+  `g⁺ = 6.9 ± 10.5%`) and all three `tA` (`CD–CE–NZ–S1`, `ZC`) rotamers
   symmetrically (`ff14SB`: `trans = 24.0 ± 0.5%`, `g⁺ = 37.7 ± 1.0%`,
   `g⁻ = 38.3 ± 1.2%`; `ff19SB`: `trans = 24.5 ± 3.2%`, `g⁺ = 33.9 ± 8.8%`,
-  `g⁻ = 41.6 ± 7.2%`), shows negligible self-back-biting to the backbone
-  (`≤ 1.2%` H-bond occupancy), and matches native `ASP` carboxylate first-shell
-  hydration (`5.95 ± 0.11` / `5.85 ± 0.04` waters within `3.2 Å` vs
-  `5.87 ± 0.05` / `5.65 ± 0.04` for `ASP` in `ff14SB`/`ff19SB`).
+  `g⁻ = 41.6 ± 7.2%`), shows minimal self-back-biting to the backbone
+  (`≤ 1.2%` H-bond occupancy), and shows comparable first-shell carboxylate
+  hydration relative to native `ASP` (`5.95 ± 0.11` vs `5.87 ± 0.05` waters
+  within `3.2 Å` in `ff14SB`; `5.85 ± 0.04` vs `5.65 ± 0.04` in `ff19SB`).
 
 ### Qualification limits
 

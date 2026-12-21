@@ -456,15 +456,31 @@ class TestReviewFixes(unittest.TestCase):
                     beam_width=True,
                 )
 
-            # 9. CSV site order ignores full-line comments but preserves quoted '#'
+            # 9. Site order handles full-line comments, quoted '#', inline comments with commas, and CSV trailing comments
             csv_so = td_path / 'order.csv'
             csv_so.write_text(
                 '# header comment\n'
                 'step,candidate_id,note\n'
-                '1,r1:chain=A:pdb=1:group=side,"#1 priority"\n',
+                '1,r1:chain=A:pdb=1:group=side,"#1 priority" # trailing note\n',
                 encoding='utf-8',
             )
             self.assertEqual(site_selection.read_site_order(csv_so), ['r1:chain=A:pdb=1:group=side'])
+
+            csv_custom = td_path / 'custom.csv'
+            csv_custom.write_text(
+                'chain,residue,group\n'
+                'A,56,side # surface Lys, exposed\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(site_selection.read_site_order(csv_custom), ['A:56:side'])
+
+            txt_so = td_path / 'order.txt'
+            txt_so.write_text(
+                'A:56   # surface Lys, exposed\n'
+                'A:ASP12:side # carboxyl, accessible\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(site_selection.read_site_order(txt_so), ['A:56', 'A:ASP12:side'])
 
     def test_astra_fixes_autodetected_companion_frcmod_resume_and_packaging(self):
         """Astra audit fixes: auto-detected companion .frcmod edits invalidate resume; container/conda files are valid."""

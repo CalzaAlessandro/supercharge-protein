@@ -32,7 +32,9 @@ docker build --target full --build-arg CUDA_VERSION=12.6 -t supercharge-protein:
 
 ### Run with Docker
 
-Mount your working directory to `/work`:
+Mount your working directory to `/work` (on Linux, pass `--user "$(id -u):$(id -g)"`
+so files written inside `/work` are owned by your host user rather than the
+container's `micromamba` UID):
 
 ```sh
 # Verify environment, GPUs, and all 63 templates
