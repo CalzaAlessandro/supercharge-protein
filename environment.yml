@@ -12,4 +12,4 @@ dependencies:
   - propka>=3.5,<4
   - pip
   - pip:
-      - git+https://github.com/CalzaAlessandro/supercharge-protein.git
+      - git+https://github.com/CalzaAlessandro/supercharge-protein.git@v1.0.0

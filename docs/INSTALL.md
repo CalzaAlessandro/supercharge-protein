@@ -22,10 +22,10 @@ no external binaries:
 ```sh
 python3.12 -m venv .venv          # or: uv venv --seed -p 3.12
 source .venv/bin/activate
-pip install git+https://github.com/CalzaAlessandro/supercharge-protein.git
+pip install git+https://github.com/CalzaAlessandro/supercharge-protein.git@v1.0.0
 
 # Linux with an NVIDIA CUDA 12 GPU (plain PyPI openmm ships CPU/Reference only):
-pip install "supercharge-protein[cuda] @ git+https://github.com/CalzaAlessandro/supercharge-protein.git"
+pip install "supercharge-protein[cuda] @ git+https://github.com/CalzaAlessandro/supercharge-protein.git@v1.0.0"
 supercharge-protein doctor
 ```
 
@@ -63,12 +63,12 @@ Binary packages from `conda-forge` plus `supercharge-protein` from GitHub:
 
 ```sh
 # Core runtime (OpenMM, PDBFixer, PROPKA, ParmEd, all 63 templates)
-mamba env create -f https://raw.githubusercontent.com/CalzaAlessandro/supercharge-protein/main/environment.yml
+mamba env create -f https://raw.githubusercontent.com/CalzaAlessandro/supercharge-protein/v1.0.0/environment.yml
 conda activate supercharge-protein
 supercharge-protein doctor
 
 # Complete bundle (+ APBS, AmberTools sander/pbsa/tleap, and RDKit)
-mamba env create -f https://raw.githubusercontent.com/CalzaAlessandro/supercharge-protein/main/environment-full.yml
+mamba env create -f https://raw.githubusercontent.com/CalzaAlessandro/supercharge-protein/v1.0.0/environment-full.yml
 conda activate supercharge-protein-full
 supercharge-protein doctor
 ```

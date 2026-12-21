@@ -50,7 +50,7 @@ jobs:
       - name: Install conda-forge specs and verify pip check + doctor
         shell: bash -el {0}
         run: |
-          sed 's|git+https://github.com/CalzaAlessandro/supercharge-protein.git.*|.|' environment.yml > "${{ runner.temp }}/environment-ci.yml"
+          sed "s|git+https://github.com/CalzaAlessandro/supercharge-protein.git.*|${{ github.workspace }}|" environment.yml > "${{ runner.temp }}/environment-ci.yml"
           micromamba env create -y -n sc-env-check -f "${{ runner.temp }}/environment-ci.yml"
           micromamba run -n sc-env-check pip check
           micromamba run -n sc-env-check supercharge-protein doctor
