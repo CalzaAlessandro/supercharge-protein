@@ -131,14 +131,14 @@ def prepare_pdb(source, output, *, pH=7.4, protonation='propka', uniprot_record=
                        ''.join(additions.get(i, [])) for i, line in enumerate(lines, 1))
     # Verify before creating persistent output; invalid inputs leave no directory.
     histidines=[];audit_files={};histidine_csv=None;disulfides=None
-    with tempfile.TemporaryDirectory(prefix='cationize-prepare-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='supercharge-prepare-') as tmp:
         candidate = Path(tmp)/'protein.pdb'
         candidate.write_bytes(prepared.encode('utf-8'))
         after = check_pdb(candidate)
         if after['ok'] and reference is not None:
             from .uniprot_disulfides import assign_disulfides
             prepared,disulfides=assign_disulfides(candidate,reference)
-            candidate.write_text(prepared)
+            candidate.write_text(prepared, encoding='utf-8')
             after=check_pdb(candidate)
         if after['ok'] and protonation=='propka':
             from .initial_histidines import assign_histidines
@@ -146,7 +146,7 @@ def prepare_pdb(source, output, *, pH=7.4, protonation='propka', uniprot_record=
             if histidines:
                 original_heavy={(r['ordinal'],a['name']):a['coordinates_A'] for r in after['residues']
                                 for a in r['atoms'] if not a['hydrogen']}
-                candidate.write_text(prepared)
+                candidate.write_text(prepared, encoding='utf-8')
                 after=check_pdb(candidate)
                 actual_heavy={(r['ordinal'],a['name']):a['coordinates_A'] for r in after['residues']
                               for a in r['atoms'] if not a['hydrogen']}
@@ -168,7 +168,7 @@ def prepare_pdb(source, output, *, pH=7.4, protonation='propka', uniprot_record=
         if unlabelled_his else
         'No histidine H changes; protonation state labels retained verbatim.'
         if protonation == 'fixed' else
-        'No histidine H changes. The cationization workflow adds H and checks protonation with PROPKA.'
+        'No histidine H changes. The workflow adds H and checks native protonation with PROPKA.'
     )
     log = ['PDB preparation: PASS', f'PDBFixer: {importlib.metadata.version("pdbfixer")}',
            f'Source SHA256: {before["source_sha256"]}',
@@ -180,7 +180,7 @@ def prepare_pdb(source, output, *, pH=7.4, protonation='propka', uniprot_record=
            'Coordinate/SEQRES checks do not establish completeness against an external reference sequence.',
            'Added atoms require the subsequent force-field minimization before structural interpretation.']
     if unlabelled_his and protonation == 'fixed':
-        log.append(f'WARNING: {len(unlabelled_his)} unlabelled HIS residue(s) retained under --protonation fixed; assign HID/HIE/HIP before supercharge-protein run.')
+        log.append(f'WARNING: {len(unlabelled_his)} unlabelled HIS residue(s) retained under --protonation fixed; assign HID/HIE/HIP before running cationize, anionize, or mix.')
     log += [f'ADDED: {a["chain_id"] or "(blank)"}:{a["residue_id"]} '
             f'{a["residue_name"]} {a["atom_name"]}' for a in added_atoms]
     if disulfides is not None:
@@ -192,20 +192,24 @@ def prepare_pdb(source, output, *, pH=7.4, protonation='propka', uniprot_record=
             for r in histidines]
     log += [f'{issue["severity"].upper()}: {issue["message"]} {issue["action"]}'
             for issue in after['issues']]
-    output.mkdir(parents=True, exist_ok=False)
-    (output/'original.pdb').write_bytes(raw)
-    (output/'protein.pdb').write_bytes(prepared.encode('utf-8'))
-    (output/'preparation.log').write_text('\n'.join(log) + '\n')
-    if disulfides is not None:
-        from .uniprot_disulfides import BOND_FIELDS, MAPPING_FIELDS
-        (output/'uniprot.json').write_bytes(uniprot_raw)
-        for filename,rows,fields in [('disulfides.csv',disulfides['rows'],BOND_FIELDS),
-                                     ('uniprot_mapping.csv',disulfides['mapping'],MAPPING_FIELDS)]:
-            with (output/filename).open('w',newline='') as handle:
-                writer=csv.DictWriter(handle,fieldnames=fields);writer.writeheader();writer.writerows(rows)
-    if histidine_csv is not None:
-        (output/'histidines.csv').write_bytes(histidine_csv)
-        (output/'protonation').mkdir()
-        for name,content in audit_files.items():(output/'protonation'/name).write_bytes(content)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.prepare_stage_', dir=output.parent) as stage_tmp:
+        stage = Path(stage_tmp) / 'out'
+        stage.mkdir()
+        (stage/'original.pdb').write_bytes(raw)
+        (stage/'protein.pdb').write_bytes(prepared.encode('utf-8'))
+        (stage/'preparation.log').write_text('\n'.join(log) + '\n', encoding='utf-8')
+        if disulfides is not None:
+            from .uniprot_disulfides import BOND_FIELDS, MAPPING_FIELDS
+            (stage/'uniprot.json').write_bytes(uniprot_raw)
+            for filename,rows,fields in [('disulfides.csv',disulfides['rows'],BOND_FIELDS),
+                                         ('uniprot_mapping.csv',disulfides['mapping'],MAPPING_FIELDS)]:
+                with (stage/filename).open('w', newline='', encoding='utf-8') as handle:
+                    writer=csv.DictWriter(handle,fieldnames=fields);writer.writeheader();writer.writerows(rows)
+        if histidine_csv is not None:
+            (stage/'histidines.csv').write_bytes(histidine_csv)
+            (stage/'protonation').mkdir()
+            for name,content in audit_files.items():(stage/'protonation'/name).write_bytes(content)
+        stage.rename(output)
     return dict(pdb=str(output/'protein.pdb'), added_atoms=added_atoms, messages=log,
                 source_sha256=before['source_sha256'], histidines=histidines, disulfides=disulfides, ok=True)

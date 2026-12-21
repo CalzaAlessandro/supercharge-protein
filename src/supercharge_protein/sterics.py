@@ -31,7 +31,7 @@ class Rotation:
 
 
 def _index(value, atom_count: int) -> int:
-    if not isinstance(value, numbers.Integral) or not 0 <= value < atom_count:
+    if isinstance(value, bool) or not isinstance(value, numbers.Integral) or not 0 <= value < atom_count:
         raise ValueError(f'Atom index {value!r} outside a graph of {atom_count} atoms')
     return int(value)
 
@@ -201,7 +201,7 @@ def choose_rotamer(
     xyz, radii = _arrays(coordinates, lj_radii_A)
     if len(residue_ids) != len(xyz):
         raise ValueError('residue_ids must identify every coordinate')
-    if not isinstance(beam_width, numbers.Integral) or beam_width < 1:
+    if isinstance(beam_width, bool) or not isinstance(beam_width, numbers.Integral) or beam_width < 1:
         raise ValueError('beam_width must be a positive integer')
     if not np.isfinite(scale) or scale <= 0:
         raise ValueError('scale must be finite and positive')
@@ -215,14 +215,22 @@ def choose_rotamer(
     for rotation in axes:
         if np.linalg.norm(xyz[rotation.tip] - xyz[rotation.base]) <= 1e-12:
             raise ValueError('A rotatable bond has a degenerate geometric axis')
+    moving_set = set(moving.tolist())
     if len(axes) and len(moving) and len(xyz) > 256:
         anchor = xyz[axes[0].base]
+        fixed_bases = {ax.base for ax in axes if ax.base not in moving_set} or {axes[0].base}
+        sub_nodes = moving_set | fixed_bases
+        sub_bond_sum = sum(
+            float(np.linalg.norm(xyz[u] - xyz[v]))
+            for u, v in bonds
+            if u in sub_nodes and v in sub_nodes and (u in moving_set or v in moving_set)
+        )
+        base_span = max(float(np.linalg.norm(xyz[b] - anchor)) for b in fixed_bases)
         r_move = float(np.max(np.linalg.norm(xyz[moving] - anchor, axis=1)))
-        r_axes = 2.0 * sum(float(np.linalg.norm(xyz[ax.base] - anchor)) for ax in axes)
         max_thresh = float(scale * (float(np.max(radii[moving])) + float(np.max(radii))))
-        cutoff = r_move + r_axes + max_thresh + 1.0
+        cutoff = max(r_move, base_span + sub_bond_sum) + max_thresh + 1.0
         dists = np.linalg.norm(xyz - anchor, axis=1)
-        must_keep = set(moving.tolist()) | {ax.base for ax in axes} | {ax.tip for ax in axes}
+        must_keep = moving_set | {ax.base for ax in axes} | {ax.tip for ax in axes}
         local_mask = dists <= cutoff
         for idx in must_keep:
             local_mask[idx] = True
@@ -235,8 +243,15 @@ def choose_rotamer(
             Rotation(remap[ax.base], remap[ax.tip], tuple(remap[int(i)] for i in ax.moving_atoms))
             for ax in axes
         )
-        full_excluded = _exclusions(graph, moving)
-        local_excluded = full_excluded[:, active]
+        local_excluded = np.zeros((len(moving), len(active)), dtype=bool)
+        for row, index in enumerate(moving):
+            seen, front = {int(index)}, {int(index)}
+            for _ in range(3):
+                front = {neighbor for node in front for neighbor in graph[node]} - seen
+                seen.update(front)
+            local_hits = [remap[n] for n in seen if n in remap]
+            if local_hits:
+                local_excluded[row, local_hits] = True
         local_threshold = scale * (local_radii[local_moving, None] + local_radii[None, :])
         initial = _score(local_xyz, local_moving, local_threshold, local_excluded)
         beam = [(initial, (), local_xyz.copy())]
@@ -271,11 +286,13 @@ def choose_rotamer(
         if _quantized(final) > _quantized(initial):
             final, angles, result = initial, (0,) * len(axes), xyz.copy()
     if bonds:
-        edges = np.asarray(bonds, dtype=int)
-        d_new = np.linalg.norm(result[edges[:, 0]] - result[edges[:, 1]], axis=1)
-        d_old = np.linalg.norm(xyz[edges[:, 0]] - xyz[edges[:, 1]], axis=1)
-        if not np.allclose(d_new, d_old, rtol=1e-10, atol=1e-8):
-            raise RuntimeError('A rotation changed a covalent bond length')
+        moving_bonds = [bond for bond in bonds if bond[0] in moving_set or bond[1] in moving_set]
+        if moving_bonds:
+            edges = np.asarray(moving_bonds, dtype=int)
+            d_new = np.linalg.norm(result[edges[:, 0]] - result[edges[:, 1]], axis=1)
+            d_old = np.linalg.norm(xyz[edges[:, 0]] - xyz[edges[:, 1]], axis=1)
+            if not np.allclose(d_new, d_old, rtol=1e-10, atol=1e-8):
+                raise RuntimeError('A rotation changed a covalent bond length')
     fixed = set(protected) | {index for pair in disulfides for index in pair}
     if fixed and not np.array_equal(result[sorted(fixed)], xyz[sorted(fixed)]):
         raise RuntimeError('A rotation moved protected atoms')

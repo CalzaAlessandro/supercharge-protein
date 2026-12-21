@@ -13,6 +13,7 @@ import importlib.util
 import json
 import logging
 import numbers
+import os
 from pathlib import Path
 import shutil
 from types import SimpleNamespace
@@ -147,7 +148,8 @@ def validate_inputs(config: WorkflowConfig):
             "restraint_k must be positive when restraint_atoms is 'backbone' or 'heavy' "
             '(use --restraint-atoms none for unrestrained minimization)'
         )
-    if not isinstance(config.max_iterations, int) or config.max_iterations < 1 or not isinstance(config.beam_width, int) or config.beam_width < 1:
+    if (isinstance(config.max_iterations, bool) or not isinstance(config.max_iterations, int) or config.max_iterations < 1
+            or isinstance(config.beam_width, bool) or not isinstance(config.beam_width, int) or config.beam_width < 1):
         raise ValueError('Iteration count and beam width must be positive integers')
     if isinstance(config.threads, bool) or not isinstance(config.threads, int) or config.threads < 1:
         raise ValueError('Thread count must be a positive integer')
@@ -189,7 +191,7 @@ def validate_inputs(config: WorkflowConfig):
         'forcefields.py', 'parameter_assignment.py', 'minimization.py', 'exports.py',
         'amber_bundle.py', 'protonation.py', 'native_states.py', 'preflight.py',
         'gromacs_export.py', 'residue_library.py', '_hashing.py', '_placement.py',
-        'site_selection.py',
+        'site_selection.py', 'resources.py', 'dependencies.py',
     ]
     signature = dict(
         schema_version=2,
@@ -717,10 +719,18 @@ def inherited_atom_map(structure, residue_state, template, target_spec, *, mode=
                 mapping[old_tail] = new_tail
     old_graph = {name: set() for name in old}
     new_graph = {name: set() for name in product}
-    for bond in structure.bonds:
-        if bond.atom1.name in old and bond.atom2.name in old and bond.atom1.residue is structure.residues[residue_state.ordinal - 1] and bond.atom2.residue is bond.atom1.residue:
-            old_graph[bond.atom1.name].add(bond.atom2.name)
-            old_graph[bond.atom2.name].add(bond.atom1.name)
+    target_residue = structure.residues[residue_state.ordinal - 1]
+    seen_bonds = set()
+    for atom in target_residue.atoms:
+        for bond in atom.bonds:
+            bid = id(bond)
+            if bid in seen_bonds:
+                continue
+            seen_bonds.add(bid)
+            if bond.atom1.residue is target_residue and bond.atom2.residue is target_residue:
+                if bond.atom1.name in old and bond.atom2.name in old:
+                    old_graph[bond.atom1.name].add(bond.atom2.name)
+                    old_graph[bond.atom2.name].add(bond.atom1.name)
     for bond in template.bonds:
         new_graph[bond.atom1.name].add(bond.atom2.name)
         new_graph[bond.atom2.name].add(bond.atom1.name)
@@ -743,13 +753,22 @@ def inherited_atom_map(structure, residue_state, template, target_spec, *, mode=
 
 def _rotatable_bonds(structure, info, ordinal):
     members = set(info.residues[ordinal - 1].atom_indices)
+    target_residue = structure.residues[ordinal - 1]
     local_nodes = set(members)
     local_edges = []
-    for i, j in info.bonds:
-        if i in members or j in members:
+    seen_local = set()
+    res_bonds = []
+    for atom in target_residue.atoms:
+        for bond in atom.bonds:
+            bid = id(bond)
+            if bid in seen_local:
+                continue
+            seen_local.add(bid)
+            i, j = bond.atom1.idx, bond.atom2.idx
             local_nodes.add(i)
             local_nodes.add(j)
             local_edges.append((i, j))
+            res_bonds.append(bond)
     ordered_nodes = sorted(local_nodes)
     remap = {old: new for new, old in enumerate(ordered_nodes)}
     remapped_bonds = [(remap[i], remap[j]) for i, j in local_edges]
@@ -763,7 +782,7 @@ def _rotatable_bonds(structure, info, ordinal):
         (remap[i], remap[j]) for i, j in info.disulfide_bonds if i in remap and j in remap
     )
     axes = []
-    for bond in structure.bonds:
+    for bond in res_bonds:
         i, j = bond.atom1.idx, bond.atom2.idx
         if i not in members or j not in members or min(bond.atom1.atomic_number, bond.atom2.atomic_number) == 1 or float(bond.order) > 1.1:
             continue
@@ -907,7 +926,11 @@ def _protonate(structure, directory, config: WorkflowConfig, reference, previous
         after_disk = {k: v for k, v in after.items() if k != 'mapping'}
         result.update(state_changes=applied, rebuild_minimization=minimum, after=after_disk, history=after_disk)
         policy_disk = result
-    held = [d for d in result['history']['decisions'] if d['status'].startswith('held_unsupported') or d['status'] == 'held_modified_template']
+    held = [
+        d for d in result['history']['decisions']
+        if d['status'].startswith('held_unsupported')
+        or d['status'] in {'held_modified_template', 'held_unmapped_group'}
+    ]
     if held:
         LOG.warning('PROPKA: %d proposals retained because their fitted/native template is unavailable; see protonation/POLICY.json', len(held))
     directory.mkdir(parents=True, exist_ok=True)
@@ -931,13 +954,12 @@ def _assign_plan_residue_params(replaced, residx, parameters_dir, force_field, *
     except Exception:
         return None
     n_bonded_h = set()
-    for b in replaced.bonds:
-        a1, a2 = b.atom1, b.atom2
-        if a1.residue is residue and a2.residue is residue:
-            if a1.atomic_number == 1 and a2.atomic_number == 7:
-                n_bonded_h.add(a1.idx)
-            elif a2.atomic_number == 1 and a1.atomic_number == 7:
-                n_bonded_h.add(a2.idx)
+    for atom in residue.atoms:
+        if atom.atomic_number == 7:
+            for b in atom.bonds:
+                other = b.atom2 if b.atom1 is atom else b.atom1
+                if other.residue is residue and other.atomic_number == 1:
+                    n_bonded_h.add(other.idx)
     half_rmin_scale = 10.0 * (2.0 ** (1.0 / 6.0)) * 0.5
     for atom in residue.atoms:
         ta = ft.atoms[ft.getAtomIndexByName(atom.name)]
@@ -1010,7 +1032,7 @@ def _mutate(structure, info, candidate, library, config: WorkflowConfig, referen
             residue_ids=[str(atom.residue_ordinal) for atom in current.atoms],
             protected_atoms=current.protected_atoms, disulfide_bonds=current.disulfide_bonds,
             beam_width=config.beam_width)
-    current = _inspect(typed, config)
+        current = replace(current, coordinates=np.asarray(typed.coordinates, dtype=float))
     if relax:
         minimized, minimization = _minimize(
             typed, config, _reference_positions(current, reference), directory,
@@ -1934,24 +1956,25 @@ def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label:
                 raise WorkflowError('A requested percentage is below the already modified input group count')
             schedule = _alternate_schedule(target_cat - cat_initial, target_ani - ani_initial, start_with=config.start_with)
             reference = _native_reference(cat_info, config.restraint_atoms)
-            if not (root / 'REFERENCE.json').exists():
-                _json(
-                    root / 'REFERENCE.json',
-                    dict(
-                        mode='mixed',
-                        order='alternate',
-                        positions=reference,
-                        total_carboxyl_groups=total_cat,
-                        total_amine_groups=total_ani,
-                        initial_cationized_groups=cat_initial,
-                        initial_anionized_groups=ani_initial,
-                        target_cationized_groups=target_cat,
-                        target_anionized_groups=target_ani,
-                        excluded_bivalent_residues=excluded_bivalent,
-                        schedule=schedule,
-                    ),
-                    compact=True,
-                )
+            expected_ref = dict(
+                mode='mixed',
+                order='alternate',
+                positions=reference,
+                total_carboxyl_groups=total_cat,
+                total_amine_groups=total_ani,
+                initial_cationized_groups=cat_initial,
+                initial_anionized_groups=ani_initial,
+                target_cationized_groups=target_cat,
+                target_anionized_groups=target_ani,
+                excluded_bivalent_residues=excluded_bivalent,
+                schedule=schedule,
+            )
+            ref_path = root / 'REFERENCE.json'
+            if ref_path.is_file():
+                if json.loads(ref_path.read_text(encoding='utf-8')) != expected_ref:
+                    raise WorkflowError('Native reference positions or alternating schedule changed')
+            else:
+                _json(ref_path, expected_ref, compact=True)
             if baseline.exists():
                 if baseline.is_symlink() or not baseline.is_dir():
                     raise WorkflowError('Unsafe incomplete baseline')
@@ -2025,6 +2048,20 @@ def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label:
                 library = Path(record['library_path'])
                 if not library.is_file() or _sha(library) != record['library_sha256']:
                     raise WorkflowError('A previously used residue library changed')
+            for key, expected_hash in record.get('template_hashes', {}).items():
+                if ':' in key:
+                    owner_mode, name = key.split(':', 1)
+                else:
+                    owner_mode, name = record.get('mode', 'cationize'), key
+                if owner_mode == 'mixed':
+                    lib_dir = mixed_params
+                elif owner_mode == 'cationize':
+                    lib_dir = cat_params
+                else:
+                    lib_dir = ani_params
+                lib_file = None if lib_dir is None else (lib_dir / f'{name}.lib')
+                if lib_file is None or not lib_file.is_file() or _sha(lib_file) != expected_hash:
+                    raise WorkflowError(f'A previously used residue library changed: {key}')
             committed[step] = (checkpoint, record)
         if sorted(committed) != list(range(max(committed) + 1)):
             raise WorkflowError('Committed step history has a gap')
@@ -2095,13 +2132,23 @@ def _run_mix_alternate(config: MixConfig, root: Path, cat_label: str, ani_label:
             cat_rows = [committed[s][1]['selection'] for s in sorted(committed) if s and committed[s][1].get('mode') == 'cationize']
             ani_rows = [committed[s][1]['selection'] for s in sorted(committed) if s and committed[s][1].get('mode') == 'anionize']
             if cat_rows:
-                (root / 'SITE_ORDER_CATIONIZE.csv').write_text(
-                    site_selection.render_site_order(cat_rows, mode='cationize', renumber=True), encoding='utf-8'
-                )
+                fd, tmp = _checkpoints._open_unique_temp(root, '.SITE_ORDER_CATIONIZE.csv')
+                try:
+                    with os.fdopen(fd, 'w', encoding='utf-8') as fh:
+                        fh.write(site_selection.render_site_order(cat_rows, mode='cationize', renumber=True))
+                    tmp.replace(root / 'SITE_ORDER_CATIONIZE.csv')
+                except BaseException:
+                    tmp.unlink(missing_ok=True)
+                    raise
             if ani_rows:
-                (root / 'SITE_ORDER_ANIONIZE.csv').write_text(
-                    site_selection.render_site_order(ani_rows, mode='anionize', renumber=True), encoding='utf-8'
-                )
+                fd, tmp = _checkpoints._open_unique_temp(root, '.SITE_ORDER_ANIONIZE.csv')
+                try:
+                    with os.fdopen(fd, 'w', encoding='utf-8') as fh:
+                        fh.write(site_selection.render_site_order(ani_rows, mode='anionize', renumber=True))
+                    tmp.replace(root / 'SITE_ORDER_ANIONIZE.csv')
+                except BaseException:
+                    tmp.unlink(missing_ok=True)
+                    raise
 
         final_label = f'alt_cat{cat_label}_ani{ani_label}'
         _export_stage(root, '0', baseline, dict(
@@ -2158,9 +2205,10 @@ def _run_mix_impl(config: MixConfig):
     start_with = normalize_mode(config.start_with)
     cat_label = _parse_single_percent(config.cationize_percent, 'cationize_percent')
     ani_label = _parse_single_percent(config.anionize_percent, 'anionize_percent')
-    root = Path(config.output_dir).resolve()
-    if root.is_symlink():
+    raw_root = Path(config.output_dir)
+    if raw_root.is_symlink():
         raise WorkflowError('Output directories must not be symlinks')
+    root = raw_root.resolve()
     mixed_params, allow_mixed, exclude_bivalent = _resolve_mix_bivalent_policy(config)
     common = dict(
         sampling_spacing_A=config.sampling_spacing_A,
@@ -2183,14 +2231,19 @@ def _run_mix_impl(config: MixConfig):
         export_every_step=config.export_every_step,
         relaxed_ranking=config.relaxed_ranking,
     )
-    alt_cat_cfg = alt_ani_cfg = None
-    cat_sig = ani_sig = None
-    if config.order == 'alternate':
-        alt_cat_cfg, alt_ani_cfg, _, _, _, _, _ = _build_mix_alternate_configs(
-            config, root, cat_label, ani_label, common
-        )
-        cat_sig = validate_inputs(replace(alt_cat_cfg, output_dir=root / 'internal' / '_validate_cat'))
-        ani_sig = validate_inputs(replace(alt_ani_cfg, output_dir=root / 'internal' / '_validate_ani'))
+    alt_cat_cfg, alt_ani_cfg, _, _, _, _, _ = _build_mix_alternate_configs(
+        config, root, cat_label, ani_label, common
+    )
+    cat_sig = validate_inputs(replace(
+        alt_cat_cfg,
+        output_dir=root / 'internal' / '_validate_cat',
+        relaxed_ranking=True if config.order == 'alternate' else config.relaxed_ranking,
+    ))
+    ani_sig = validate_inputs(replace(
+        alt_ani_cfg,
+        output_dir=root / 'internal' / '_validate_ani',
+        relaxed_ranking=True if config.order == 'alternate' else config.relaxed_ranking,
+    ))
     mixed_bundle_hashes = (
         {
             p.name: _sha(p) for p in sorted(mixed_params.iterdir())

@@ -119,8 +119,9 @@ def external_program_environment(executable: str | Path, environ: dict | None = 
 
 def _force_field_report(root: Path, python: str | Path) -> dict:
     script = """
-import json,sys
-sys.path.insert(0, sys.argv[1])
+import json,os,sys
+if sys.argv[1] and os.path.isdir(sys.argv[1]):
+    sys.path.insert(0, sys.argv[1])
 from supercharge_protein.forcefields import force_field_status
 print(json.dumps({name:force_field_status(name) for name in json.loads(sys.argv[2])}, default=str))
 """
@@ -144,9 +145,13 @@ def _library_report() -> dict:
         folder = default_parameters(mode)
         manifest = folder / "manifest.json"
         if manifest.is_file():
-            data = json.loads(manifest.read_text(encoding="utf-8"))
-            count = len(data.get("templates", []))
-            libraries[mode] = {"path": str(folder), "available": count == expected, "templates": count, "expected": expected}
+            try:
+                data = json.loads(manifest.read_text(encoding="utf-8"))
+                templates = data.get("templates") if isinstance(data, dict) else None
+                count = len(templates) if isinstance(templates, list) else 0
+                libraries[mode] = {"path": str(folder), "available": count == expected, "templates": count, "expected": expected}
+            except (OSError, ValueError):
+                libraries[mode] = {"path": str(folder), "available": False, "templates": 0, "expected": expected}
         else:
             libraries[mode] = {"path": str(folder), "available": False, "templates": 0, "expected": expected}
     return libraries

@@ -129,11 +129,15 @@ def _rcsb_pdb_metadata(pdb_ids, uniprot_accession=None, errors=None):
             req = Request(
                 'https://data.rcsb.org/graphql',
                 data=payload,
-                headers={'Content-Type': 'application/json', 'User-Agent': 'supercharge-protein/0.1'},
+                headers={'Content-Type': 'application/json', 'User-Agent': 'supercharge-protein/1.0.0'},
             )
             with urlopen(req, timeout=20) as resp:
                 data = json.loads(resp.read(10 * 1024 * 1024))
+            if errors is not None and data.get('errors'):
+                errors.append(f'RCSB GraphQL errors: {data["errors"]}')
             for entry in (data.get('data') or {}).get('entries') or []:
+                if not isinstance(entry, dict):
+                    continue
                 rcsb_id = (entry.get('rcsb_id') or '').upper()
                 if not rcsb_id:
                     continue
@@ -206,8 +210,13 @@ def _uniprot_records(uniprot_id):
         kind = feature.get('type')
         if kind not in {'Chain', 'Signal', 'Propeptide'}:
             continue
-        location = feature.get('location', {})
-        start, end = location.get('start', {}), location.get('end', {})
+        location = feature.get('location') or {}
+        if not isinstance(location, dict):
+            continue
+        start = location.get('start') or {}
+        end = location.get('end') or {}
+        if not isinstance(start, dict) or not isinstance(end, dict):
+            continue
         regions.append(dict(type=kind, start=start.get('value'), end=end.get('value'),
             start_modifier=start.get('modifier', 'EXACT'), end_modifier=end.get('modifier', 'EXACT'),
             description=feature.get('description', '')))

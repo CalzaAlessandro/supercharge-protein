@@ -17,9 +17,11 @@ import time
 from typing import Mapping
 
 import numpy as np
-from scipy.interpolate import RegularGridInterpolator
+from scipy.ndimage import map_coordinates
 
 from ._hashing import sha256_file as _sha_file
+
+_DX_NUM_LINE_RE = re.compile(r'^[\s0-9eE+\-\.]+$')
 
 
 class APBSError(RuntimeError):
@@ -123,8 +125,7 @@ class DXGrid:
         if np.any(lattice < -1e-9) or np.any(lattice > maximum + 1e-9):
             raise ValueError('Sample point outside DX grid')
         lattice = np.clip(lattice, 0, maximum)
-        axes = tuple(np.arange(size, dtype=float) for size in self.values.shape)
-        result = RegularGridInterpolator(axes, self.values, bounds_error=True)(lattice)
+        result = map_coordinates(self.values, lattice.T, order=1, mode='nearest')
         if not np.isfinite(result).all():
             raise ValueError('Nonfinite interpolated potential')
         return result
@@ -165,24 +166,37 @@ def read_dx(path: str | Path, *, max_items: int = 40_000_000) -> DXGrid:
                 items = int(match.group(1))
                 if counts is None or items != counts[0] * counts[1] * counts[2] or items > max_items:
                     raise ValueError('DX item count differs from grid dimensions')
-                data_chunks = [match.group(2).strip()] if match.group(2).strip() else []
+                values = np.empty(items, dtype=float)
+                offset = 0
+
+                def _consume_dx_line(text: str) -> None:
+                    nonlocal offset
+                    if not _DX_NUM_LINE_RE.match(text):
+                        raise ValueError('Truncated or invalid DX values')
+                    tokens = text.split()
+                    try:
+                        chunk = np.fromstring(text, dtype=float, sep=' ')
+                    except ValueError as exc:
+                        raise ValueError('Truncated or invalid DX values') from exc
+                    if len(chunk) != len(tokens):
+                        raise ValueError('Truncated or invalid DX values')
+                    if offset + len(chunk) > items:
+                        raise ValueError('DX item count differs from expected values')
+                    values[offset:offset + len(chunk)] = chunk
+                    offset += len(chunk)
+
+                tail = match.group(2).strip()
+                if tail:
+                    _consume_dx_line(tail)
                 for raw_data_line in handle:
                     data_line = raw_data_line.split('#', 1)[0].strip()
                     if not data_line:
                         continue
                     if data_line.startswith(('attribute', 'object')):
                         break
-                    data_chunks.append(data_line)
-                joined = ' '.join(data_chunks)
-                if not joined or not re.fullmatch(r'[\s0-9eE+\-\.]+', joined):
-                    raise ValueError('Truncated or invalid DX values')
-                values = np.fromstring(joined, dtype=float, sep=' ')
-                if len(values) != items:
+                    _consume_dx_line(data_line)
+                if offset != items:
                     raise ValueError('DX item count differs from expected values')
-                try:
-                    float(joined.rsplit(None, 1)[-1])
-                except ValueError as exc:
-                    raise ValueError('Invalid trailing DX value') from exc
                 break
     if counts is None or origin is None or len(deltas) != 3 or items is None or values is None:
         raise ValueError('Incomplete DX header')

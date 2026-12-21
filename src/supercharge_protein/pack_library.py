@@ -6,8 +6,9 @@ import json
 import os
 from pathlib import Path
 import re
-import tempfile
+import secrets
 
+from . import off as _off
 from .catalog import CANONICAL_PARENTS, use_parameter_libraries
 from .forcefields import _element_for_mass, check_bonded_coverage, load_frcmod_bundle, load_forcefield
 from .off import read_units
@@ -192,12 +193,18 @@ def _verify_templates_openmm(root: Path, entries: list[dict], mode: str) -> None
 
 
 def _atomic_write_text(path: Path, text: str) -> None:
-    umask = os.umask(0o022)
-    os.umask(umask)
-    fd, tmp_name = tempfile.mkstemp(prefix='.' + path.name + '.', suffix='.tmp', dir=path.parent)
-    tmp_path = Path(tmp_name)
+    tmp_path = None
+    for _ in range(32):
+        candidate = path.parent / f'.{path.name}.{os.getpid()}.{secrets.token_hex(6)}.tmp'
+        try:
+            fd = os.open(candidate, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
+        except FileExistsError:
+            continue
+        tmp_path = candidate
+        break
+    if tmp_path is None:
+        raise RuntimeError(f'Could not create unique temporary file for {path}')
     try:
-        os.fchmod(fd, 0o666 & ~umask)
         with os.fdopen(fd, 'w', encoding='utf-8') as handle:
             handle.write(text)
         tmp_path.replace(path)
@@ -248,7 +255,10 @@ def pack_library(
             if not lib_path.is_file():
                 raise FileNotFoundError(f'Missing Amber OFF library file: {lib_path}')
             lib_backups[lib_path] = lib_path.read_bytes()
-            total_fixed_elements += _fix_off_elements(lib_path, name, type_to_z)
+            fixed_here = _fix_off_elements(lib_path, name, type_to_z)
+            if fixed_here:
+                _off._parse.cache_clear()
+            total_fixed_elements += fixed_here
             units = read_units(lib_path)
             if name not in units:
                 raise ValueError(f'{lib_path.name} does not define OFF unit {name!r} (found: {sorted(units)})')
@@ -305,6 +315,7 @@ def pack_library(
                 path.write_bytes(raw_bytes)
             except OSError:
                 pass
+        _off._parse.cache_clear()
         raise
 
     return dict(

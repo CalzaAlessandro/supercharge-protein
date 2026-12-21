@@ -200,7 +200,7 @@ class TestReviewFixes(unittest.TestCase):
             (lib_broken / 'LYT.lib').write_bytes(lyt_lib.read_bytes())
             prior = '{"sentinel": true}\n'
             (lib_broken / 'manifest.json').write_text(prior, encoding='utf-8')
-            with self.assertRaises(Exception):
+            with self.assertRaisesRegex(Exception, 'JC|parameter|Force field|atom type'):
                 pack_library.pack_library(
                     lib_broken,
                     mode='cationize',
@@ -341,6 +341,129 @@ class TestReviewFixes(unittest.TestCase):
             )
             with self.assertRaisesRegex(workflow.WorkflowError, 'Existing mixed run inputs or settings differ'):
                 workflow.run_mix(changed_cfg)
+
+    def test_swarm_fixes_modes_config_frcmod_dx_sterics_and_cli(self):
+        """Regression checks for swarm audit fixes across modes, config, frcmod, DX, sterics, preflight, and CLI."""
+        import numpy as np
+        from supercharge_protein import electrostatics, modes, potential_solvers, preflight, sterics
+
+        # 1. Mixed library is rejected as primary single-mode library unless allow_mixed=True
+        mixed_dir = resources.mixed_parameters()
+        self.assertIsNotNone(mixed_dir)
+        with self.assertRaisesRegex(ValueError, 'mixed'):
+            modes.infer_mode_from_library(mixed_dir)
+        self.assertEqual(modes.infer_mode_from_library(mixed_dir, allow_mixed=True), 'mixed')
+
+        # 2. Config rejects NaN floats and normalizes '-0' percent to '0'
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            bad_nan = td_path / 'nan.toml'
+            bad_nan.write_text('[electrostatics]\nsalt_M = nan\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'finite'):
+                cfg_mod.load_config(bad_nan, {}, mode='cationize')
+            neg_zero = td_path / 'neg_zero.toml'
+            neg_zero.write_text('[output]\npercentages = ["-0", 25]\n', encoding='utf-8')
+            loaded = cfg_mod.load_config(neg_zero, {}, mode='cationize')
+            self.assertEqual(loaded['percentages'], ['0', '25'])
+
+            # 3. frcmod rejects zero periodicity and deduplicates identical MASS/BOND/NONB entries
+            bad_pn = td_path / 'bad_pn.frcmod'
+            bad_pn.write_text('Bad pn\nDIHE\nXC-CT-CT-HC   1   0.5   0.0   0.0\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'periodicity must be nonzero'):
+                forcefields._parse_frcmod(bad_pn)
+            native_xml = forcefields.data_directory() / forcefields.profile('ff14SB')['xml']
+            native = ET.parse(native_xml).getroot()
+            dup_bundle = {
+                'MASS': [('XC', 12.01), ('XC', 12.01)],
+                'BOND': [('XC', 'CT', 310.0, 1.526), ('CT', 'XC', 310.0, 1.526)],
+                'ANGLE': [], 'DIHE': [], 'IMPROPER': [],
+                'NONB': [('XC', 1.908, 0.1094), ('XC', 1.908, 0.1094)],
+            }
+            root = ET.Element('ForceField')
+            forcefields.append_frcmod_xml(root, dup_bundle, native)
+            self.assertEqual(len(root.findall('./AtomTypes/Type')), 1)
+            self.assertEqual(len(root.findall('./HarmonicBondForce/Bond')), 1)
+            self.assertEqual(len(root.findall('./NonbondedForce/Atom')), 1)
+
+            # 4. Streaming DX reader + map_coordinates interpolation & malformed token rejection
+            dx_ok = td_path / 'ok.dx'
+            dx_ok.write_text(
+                'object 1 class gridpositions counts 2 2 2\n'
+                'origin 0 0 0\n'
+                'delta 1 0 0\n'
+                'delta 0 1 0\n'
+                'delta 0 0 1\n'
+                'object 3 class array type double rank 0 items 8 data follows\n'
+                '0 1 2 3\n'
+                '4 5 6 7\n'
+                'attribute "dep" string "positions"\n',
+                encoding='utf-8',
+            )
+            grid = electrostatics.read_dx(dx_ok)
+            self.assertAlmostEqual(float(grid.sample([[0.5, 0.5, 0.5]])[0]), 3.5, places=12)
+            dx_bad = td_path / 'bad.dx'
+            dx_bad.write_text(
+                'object 1 class gridpositions counts 2 1 1\n'
+                'origin 0 0 0\ndelta 1 0 0\ndelta 0 1 0\ndelta 0 0 1\n'
+                'object 3 class array type double rank 0 items 2 data follows\n'
+                '1.0 1.2.3\n',
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'Truncated or invalid DX values'):
+                electrostatics.read_dx(dx_bad)
+
+            # 5. Preflight does not warn missing_terminal_oxygen on C-terminal LYM
+            lym_pdb = td_path / 'lym.pdb'
+            lym_pdb.write_text(
+                'ATOM      1  N   ALA A   1       0.000   0.000   0.000  1.00  0.00           N\n'
+                'ATOM      2  CA  ALA A   1       1.458   0.000   0.000  1.00  0.00           C\n'
+                'ATOM      3  C   ALA A   1       2.009   1.420   0.000  1.00  0.00           C\n'
+                'ATOM      4  O   ALA A   1       1.251   2.390   0.000  1.00  0.00           O\n'
+                'ATOM      5  N   LYM A   2       3.330   1.500   0.000  1.00  0.00           N\n'
+                'ATOM      6  CA  LYM A   2       4.000   2.800   0.000  1.00  0.00           C\n'
+                'ATOM      7  C   LYM A   2       5.500   2.800   0.000  1.00  0.00           C\n'
+                'ATOM      8  O   LYM A   2       6.100   1.700   0.000  1.00  0.00           O\n'
+                'TER\nEND\n',
+                encoding='utf-8',
+            )
+            report = preflight.check_pdb(lym_pdb)
+            codes = {item['code'] for item in report['issues']}
+            self.assertNotIn('missing_terminal_oxygen', codes)
+
+            # 6. CLI does not write run.toml when a run fails
+            failed_out = td_path / 'failed_cli_out'
+            rc = cli.main(['cationize', '--pdb', str(td_path / 'nonexistent.pdb'), '-o', str(failed_out)])
+            self.assertNotEqual(rc, 0)
+            self.assertFalse((failed_out / 'run.toml').exists())
+
+            # 7. PBSA grid limit fails BEFORE creating output directory
+            pbsa_out = td_path / 'pbsa_too_big'
+            fake_info = type('Info', (), {'coordinates': np.array([[0.0, 0.0, 0.0], [200.0, 200.0, 200.0]])})()
+            fake_cfg = electrostatics.APBSConfig(executable='sh', spacing_A=0.5, max_grid_points=100)
+            with self.assertRaisesRegex(ValueError, 'max_grid_points'):
+                potential_solvers.run_pbsa(None, fake_info, np.zeros((1, 3)), pbsa_out, fake_cfg)
+            self.assertFalse(pbsa_out.exists())
+
+            # 8. sterics rejects bool beam_width
+            with self.assertRaisesRegex(ValueError, 'beam_width'):
+                sterics.choose_rotamer(
+                    np.array([[0.0, 0.0, 0.0], [1.5, 0.0, 0.0], [3.0, 0.0, 0.0]]),
+                    [(0, 1), (1, 2)],
+                    [1.7, 1.7, 1.7],
+                    [sterics.RotatableBond(0, 1)],
+                    residue_ids=['r1', 'r1', 'r1'],
+                    beam_width=True,
+                )
+
+            # 9. CSV site order ignores full-line comments but preserves quoted '#'
+            csv_so = td_path / 'order.csv'
+            csv_so.write_text(
+                '# header comment\n'
+                'step,candidate_id,note\n'
+                '1,r1:chain=A:pdb=1:group=side,"#1 priority"\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(site_selection.read_site_order(csv_so), ['r1:chain=A:pdb=1:group=side'])
 
 
 if __name__ == '__main__':

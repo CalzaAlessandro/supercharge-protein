@@ -31,11 +31,14 @@ def _retype(structure, source_types=None, *, inplace=False):
     return s,source_types
 
 
-def _complete_torsions(structure,parameters,system):
+def _complete_torsions(structure,parameters,system,*,scaling=None):
     """LEaP needs an entry even when the physical torsion amplitude is zero."""
     from parmed import DihedralType,AngleType
-    from .exports import _one_four_scaling
-    coulomb,lj=_one_four_scaling(system)
+    if scaling is None:
+        from .exports import _one_four_scaling
+        coulomb,lj=_one_four_scaling(system)
+    else:
+        coulomb,lj=scaling
     graph={a.idx:set() for a in structure.atoms}
     for bond in structure.bonds:
         i,j=bond.atom1.idx,bond.atom2.idx;graph[i].add(j);graph[j].add(i)
@@ -154,7 +157,7 @@ def write_bundle(structure, system, directory, force_field, source_types=None, *
         for term in ([dihedral.type] if hasattr(dihedral.type,'phi_k') else dihedral.type):
             term.scee=1/coulomb_scale;term.scnb=1/lj_scale
     parameters=parmed.amber.AmberParameterSet.from_structure(s)
-    zero_terms,graph=_complete_torsions(s,parameters,system)
+    zero_terms,graph=_complete_torsions(s,parameters,system,scaling=(coulomb_scale,lj_scale))
     (directory/'parameters.frcmod').write_text(_frcmod(parameters))
     (directory/'protein.lib').write_text(_off(s))
     atoms=[dict(index=i,name=a.name,residue=a.residue.name,residue_index=a.residue.idx,

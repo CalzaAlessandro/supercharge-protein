@@ -38,5 +38,6 @@ From: mambaorg/micromamba:2.0
 
 %test
     /opt/conda/bin/supercharge-protein doctor
+    /opt/conda/bin/supercharge-protein mix --help > /dev/null
     /opt/conda/bin/cationize-protein --help > /dev/null
     /opt/conda/bin/anionize-protein --help > /dev/null

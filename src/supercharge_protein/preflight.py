@@ -11,7 +11,7 @@ import json
 import math
 from pathlib import Path
 
-from .catalog import find_any, templates
+from .catalog import find_any, mixed_templates, templates
 
 _SIDE = {
     'ALA': 'CB', 'ARG': 'CB CG CD NE CZ NH1 NH2', 'ASN': 'CB CG OD1 ND2',
@@ -27,16 +27,26 @@ _NATIVE_PARENT = dict(HID='HIS', HIE='HIS', HIP='HIS', ASH='ASP', GLH='GLU',
                       CYX='CYS', CYM='CYS', LYN='LYS', TYM='TYR')
 
 
-def _heavy_names(name, present=None):
-    matches = find_any(name)
-    if matches:
-        from .resources import default_parameters
-        from .off import read_units
-        candidates = []
-        for mode, _spec in matches:
-            path = default_parameters(mode) / f'{name}.lib'
-            if path.is_file():
-                candidates.append({a['name'] for a in read_units(path)[name]['atoms'] if a['atomic_number'] != 1})
+def _heavy_names(name, present=None, *, _cache=None):
+    if _cache is not None and name in _cache:
+        candidates = _cache[name]
+    else:
+        matches = find_any(name)
+        if matches:
+            from .resources import default_parameters
+            from .off import read_units
+            candidates = []
+            for mode, _spec in matches:
+                path = default_parameters(mode) / f'{name}.lib'
+                if path.is_file():
+                    candidates.append({a['name'] for a in read_units(path)[name]['atoms'] if a['atomic_number'] != 1})
+            if _cache is not None:
+                _cache[name] = candidates
+        else:
+            candidates = None
+            if _cache is not None:
+                _cache[name] = None
+    if candidates is not None:
         if not candidates:
             return None
         if len(candidates) == 1 or present is None:
@@ -149,6 +159,7 @@ def check_pdb(path, output_path=None):
         issue('missing_hydrogens', 'warning', 'No hydrogen coordinates are present.',
               'Add hydrogens during preparation with an explicit pH and residue-state policy.')
 
+    heavy_cache = {}
     for r in residues:
         names = [a['name'] for a in r['atoms']]
         duplicates = sorted(n for n, count in Counter(names).items() if count > 1)
@@ -156,7 +167,7 @@ def check_pdb(path, output_path=None):
             issue('duplicate_atom', 'error', f'Residue ordinal {r["ordinal"]} has repeated atom names: {", ".join(duplicates)}.',
                   'Resolve duplicate/alternate atom records before preparation.', residue_ordinal=r['ordinal'], atoms=duplicates)
         present = {a['name'] for a in r['atoms'] if not a['hydrogen']}
-        expected = _heavy_names(r['residue_name'], present)
+        expected = _heavy_names(r['residue_name'], present, _cache=heavy_cache)
         if expected is None:
             issue('unsupported_residue', 'error', f'Residue ordinal {r["ordinal"]} ({r["residue_name"]}) is unsupported.',
                   'Provide a protein-only input or explicitly parameterize and authorize this ligand, solvent, ion or cap.', residue_ordinal=r['ordinal'])
@@ -206,8 +217,12 @@ def check_pdb(path, output_path=None):
                           'Review the missing segment or bond geometry; declare true chain boundaries with TER and do not join a gap automatically.',
                           residue_ordinals=[r['ordinal'], after['ordinal']], distance_A=distance)
         elif not any(a['name'] == 'OXT' for a in r['atoms']):
-            cat_spec = next((s for s in templates('cationize') if s['name'] == r['residue_name']), None)
-            if not cat_spec or 'terminal' not in cat_spec['modified_groups']:
+            cterm_mod = next(
+                (s for s in (*templates('cationize'), *mixed_templates())
+                 if s['name'] == r['residue_name'] and s.get('context') == 'c_terminal' and 'terminal' in s.get('modified_groups', ())),
+                None,
+            )
+            if not cterm_mod:
                 issue('missing_terminal_oxygen', 'warning', f'Chain-end residue ordinal {r["ordinal"]} has no OXT.',
                       'Add only the terminal oxygen during explicit preparation after confirming this is the intended chain end.', residue_ordinal=r['ordinal'])
 

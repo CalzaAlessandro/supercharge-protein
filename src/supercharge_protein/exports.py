@@ -230,8 +230,9 @@ def export_system(structure, directory, formats=('amber',), force_field='ff14SB'
         record['files_sha256'] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(dest.iterdir())}
         (dest/'EXPORTS.json').write_text(json.dumps(record, indent=2) + '\n')
         for p in dest.iterdir():
-            if (directory/p.name).exists():
-                raise FileExistsError('Export refuses to overwrite ' + str(directory/p.name))
+            target = directory / p.name
+            if target.exists() or target.is_symlink():
+                raise FileExistsError('Export refuses to overwrite ' + str(target))
         for p in dest.iterdir():
             os.replace(p, directory/p.name)
     return record

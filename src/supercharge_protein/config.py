@@ -93,7 +93,10 @@ def _convert(value, kind, label, base):
             return value
         raise ValueError(f'Configuration key {label} has the wrong type (expected {kind})')
     if kind == 'float' and number:
-        return float(value)
+        parsed = float(value)
+        if not math.isfinite(parsed):
+            raise ValueError(f'Configuration key {label} must be finite')
+        return parsed
     if kind == 'percent':
         if isinstance(value, bool):
             raise ValueError(f'Configuration key {label} has the wrong type (expected percentage)')
@@ -104,7 +107,7 @@ def _convert(value, kind, label, base):
             raise ValueError(f'Configuration key {label} has the wrong type (expected percentage)') from exc
         if not dec.is_finite() or not 0 <= dec <= 100:
             raise ValueError(f'Configuration key {label} must be between 0 and 100')
-        return format(dec.normalize(), 'f')
+        return '0' if dec == 0 else format(dec.normalize(), 'f')
     if kind == 'str' and isinstance(value, str):
         return value
     if kind == 'strings' and isinstance(value, list) and value and all(isinstance(v, str) for v in value):
@@ -115,7 +118,7 @@ def _convert(value, kind, label, base):
             if isinstance(item, bool):
                 raise ValueError(f'Configuration key {label} has the wrong type (expected {kind})')
             if isinstance(item, (int, float)) and math.isfinite(item):
-                parsed.append(str(item))
+                parsed.append('0' if item == 0 else str(item))
             elif isinstance(item, str) and item.strip():
                 try:
                     decimal = Decimal(item.strip())
@@ -123,7 +126,7 @@ def _convert(value, kind, label, base):
                     raise ValueError(f'Configuration key {label} has the wrong type (expected {kind})') from exc
                 if not decimal.is_finite():
                     raise ValueError(f'Configuration key {label} has the wrong type (expected {kind})')
-                parsed.append(item.strip())
+                parsed.append('0' if decimal == 0 else item.strip())
             else:
                 raise ValueError(f'Configuration key {label} has the wrong type (expected {kind})')
         return parsed

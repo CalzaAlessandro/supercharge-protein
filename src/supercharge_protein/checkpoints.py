@@ -1,12 +1,13 @@
 """Atomic JSON writers, hash-verified checkpoints, and stage publication."""
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
 from pathlib import Path
+import secrets
 import shutil
-import tempfile
 
 import numpy as np
 
@@ -17,10 +18,16 @@ from .topology import inspect_structure
 LOG = logging.getLogger(__name__)
 
 
-def _umask_file_mode() -> int:
-    umask = os.umask(0o022)
-    os.umask(umask)
-    return 0o666 & ~umask
+def _open_unique_temp(directory: Path, prefix: str):
+    """Create a unique temp file honoring the process umask without mutating os.umask()."""
+    for _ in range(100):
+        candidate = directory / f'{prefix}.{secrets.token_hex(6)}.tmp'
+        try:
+            fd = os.open(candidate, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
+            return fd, candidate
+        except FileExistsError:
+            continue
+    raise FileExistsError(f'Could not allocate temporary file in {directory}')
 
 
 def write_json(path, value, *, compact=False):
@@ -28,17 +35,24 @@ def write_json(path, value, *, compact=False):
     path = Path(path)
     if path.exists() or path.is_symlink():
         raise FileExistsError(path)
-    fd, tmp_name = tempfile.mkstemp(prefix='.' + path.name + '.', suffix='.tmp', dir=path.parent)
-    temporary = Path(tmp_name)
+    fd, temporary = _open_unique_temp(path.parent, '.' + path.name)
     try:
-        os.fchmod(fd, _umask_file_mode())
         with os.fdopen(fd, 'w', encoding='utf-8') as handle:
             if compact:
                 json.dump(value, handle, separators=(',', ':'), allow_nan=False)
             else:
                 json.dump(value, handle, indent=2, allow_nan=False)
             handle.write('\n')
-        temporary.replace(path)
+        try:
+            os.link(temporary, path)
+        except OSError as exc:
+            if isinstance(exc, FileExistsError):
+                raise
+            if path.exists() or path.is_symlink():
+                raise FileExistsError(path) from exc
+            temporary.replace(path)
+        else:
+            temporary.unlink()
     except BaseException:
         try:
             temporary.unlink()
@@ -149,9 +163,12 @@ def read_checkpoint(directory, *, mode=None):
     from .workflow import WorkflowError
 
     directory = Path(directory)
-    marker = json.loads((directory / 'STEP_COMPLETE.json').read_text())
+    marker_path = directory / 'STEP_COMPLETE.json'
+    if directory.is_symlink() or marker_path.is_symlink() or not marker_path.is_file():
+        raise WorkflowError(f'Checkpoint marker is missing or unsafe: {marker_path}')
+    marker = json.loads(marker_path.read_text(encoding='utf-8'))
     verify_artifacts(directory, marker['artifacts'])
-    state = json.loads((directory / 'state.json').read_text())
+    state = json.loads((directory / 'state.json').read_text(encoding='utf-8'))
     graph = state['graph']
     untyped = parmed.Structure()
     for source in graph['residues']:
@@ -161,24 +178,28 @@ def read_checkpoint(directory, *, mode=None):
             list=untyped.residues,
         )
         untyped.residues.append(residue)
-    for atom, mass in zip(graph['atoms'], state['masses']):
+    if len(graph['atoms']) != len(state['masses']):
+        raise WorkflowError('Checkpoint atom and mass counts disagree')
+    for atom, mass in zip(graph['atoms'], state['masses'], strict=True):
         created = parmed.Atom(name=atom['name'], atomic_number=atom['atomic_number'], mass=mass)
         untyped.residues[atom['residue']].add_atom(created)
         untyped.atoms.append(created)
     for i, j, order in graph['bonds']:
         untyped.bonds.append(parmed.Bond(untyped.atoms[i], untyped.atoms[j], order=order))
-    system = XmlSerializer.deserialize((directory / 'system.xml').read_text())
+    system = XmlSerializer.deserialize((directory / 'system.xml').read_text(encoding='utf-8'))
     structure = parmed.openmm.load_topology(
         untyped.topology, system, xyz=np.array(graph['coordinates_A']) * unit.angstrom
     )
-    for source, residue in zip(graph['residues'], structure.residues):
+    if len(graph['residues']) != len(structure.residues) or len(structure.atoms) != len(state['pb_radii_A']):
+        raise WorkflowError('Checkpoint topology and PB radii counts disagree')
+    for source, residue in zip(graph['residues'], structure.residues, strict=True):
         residue.name = source['name']
         residue.number = source['source_number']
         residue.chain = source['chain']
         residue.insertion_code = source['insertion_code']
         residue.segid = source['segid']
         residue.ter = source['declared_ter']
-    for atom, radius in zip(structure.atoms, state['pb_radii_A']):
+    for atom, radius in zip(structure.atoms, state['pb_radii_A'], strict=True):
         atom.solvent_radius = radius
     resolved_mode = mode or marker.get('mode') or infer_mode_from_library(marker.get('parameters_dir'))
     info = inspect_structure(structure, mode=resolved_mode)
@@ -188,40 +209,58 @@ def read_checkpoint(directory, *, mode=None):
     return structure, system, marker
 
 
+def _copy_and_hash(source: Path, destination: Path) -> str:
+    """Copy ``source`` to ``destination`` while computing SHA-256 in a single streaming pass."""
+    digest = hashlib.sha256()
+    with source.open('rb') as src, destination.open('wb') as dst:
+        while chunk := src.read(1 << 20):
+            dst.write(chunk)
+            digest.update(chunk)
+    shutil.copystat(source, destination)
+    return digest.hexdigest()
+
+
 def export_stage(root, label, checkpoint, metadata, *, copy_fn=None):
     """Publish one verified checkpoint cleanly into top-level stage ``root/label``."""
     from .workflow import WorkflowError
 
     root = Path(root)
     checkpoint = Path(checkpoint)
-    copy_fn = copy_artifact if copy_fn is None else copy_fn
     destination = root / label
+    if destination.is_symlink():
+        raise WorkflowError('Unsafe incomplete stage export')
     if destination.exists():
         marker = destination / 'STAGE_COMPLETE.json'
-        if not marker.is_file():
-            if destination.is_symlink() or not destination.is_dir():
+        if marker.is_symlink() or not marker.is_file():
+            if not destination.is_dir():
                 raise WorkflowError('Unsafe incomplete stage export')
             failed = attempt_directory(root / 'internal' / 'partial_exports', 0)
             destination.rename(failed / str(label))
             return export_stage(root, label, checkpoint, metadata, copy_fn=copy_fn)
-        saved = json.loads(marker.read_text())
+        saved = json.loads(marker.read_text(encoding='utf-8'))
         verify_artifacts(destination, saved['artifacts'])
         if saved['checkpoint_sha256'] != _sha(checkpoint / 'STEP_COMPLETE.json'):
             raise WorkflowError('Stage export points to a different checkpoint')
         return saved
     staging = attempt_directory(root / 'internal' / 'stage_exports', 0)
-    source = json.loads((checkpoint / 'STEP_COMPLETE.json').read_text())
+    source = json.loads((checkpoint / 'STEP_COMPLETE.json').read_text(encoding='utf-8'))
     verify_artifacts(checkpoint, source['artifacts'])
+    artifact_hashes = {}
     for name in source['artifacts']:
-        (staging / name).parent.mkdir(parents=True, exist_ok=True)
-        copy_fn(checkpoint / name, staging / name)
+        target_file = staging / name
+        target_file.parent.mkdir(parents=True, exist_ok=True)
+        if copy_fn is None or copy_fn is copy_artifact:
+            artifact_hashes[name] = _copy_and_hash(checkpoint / name, target_file)
+        else:
+            copy_fn(checkpoint / name, target_file)
+            artifact_hashes[name] = _sha(target_file)
     result = dict(
         metadata,
         checkpoint_sha256=_sha(checkpoint / 'STEP_COMPLETE.json'),
         source_checkpoint=str(checkpoint.relative_to(root)),
         protein_charge_e=source['protein_charge_e'],
         checkpoint_metadata=source,
-        artifacts={name: _sha(staging / name) for name in source['artifacts']},
+        artifacts=artifact_hashes,
     )
     write_json(staging / 'STAGE_COMPLETE.json', result, compact=True)
     staging.rename(destination)
@@ -232,12 +271,19 @@ def export_stage(root, label, checkpoint, metadata, *, copy_fn=None):
 def write_site_order(root, committed, *, mode='cationize'):
     """Rewrite ``SITE_ORDER.csv`` atomically from committed steps."""
     path = Path(root) / 'SITE_ORDER.csv'
-    temporary = path.with_name('.SITE_ORDER.csv.tmp')
-    temporary.write_text(
-        site_selection.render_site_order(
-            [committed[step][1]['selection'] for step in sorted(committed) if step],
-            mode=mode,
-        ),
-        encoding='utf-8',
-    )
-    temporary.replace(path)
+    fd, temporary = _open_unique_temp(path.parent, '.SITE_ORDER.csv')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+            handle.write(
+                site_selection.render_site_order(
+                    [committed[step][1]['selection'] for step in sorted(committed) if step],
+                    mode=mode,
+                )
+            )
+        temporary.replace(path)
+    except BaseException:
+        try:
+            temporary.unlink()
+        except OSError:
+            pass
+        raise

@@ -19,7 +19,7 @@ import numpy as np
 
 from supercharge_protein import __version__, catalog
 from supercharge_protein.cli import main, main_anionize, main_cationize
-from supercharge_protein.config import load_config, render_config
+from supercharge_protein.config import load_config
 from supercharge_protein.forcefields import (
     _parsed_native_xml,
     append_frcmod_xml,

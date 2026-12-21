@@ -7,20 +7,24 @@ import os
 from pathlib import Path
 import tempfile
 
+from .catalog import _ACCEPTED_STATUSES
 from .modes import infer_mode_from_library, mode_spec
 
 
 def export_residue_library(source, destination, *, mode=None):
     source, destination = Path(source), Path(destination)
     resolved_mode = 'mixed' if (mode or '').strip().lower() == 'mixed' else (
-        infer_mode_from_library(source) if mode is None else mode
+        infer_mode_from_library(source, allow_mixed=True) if mode is None else mode
     )
     spec = None if resolved_mode == 'mixed' else mode_spec(resolved_mode)
-    manifest = json.loads((source / 'manifest.json').read_text())
-    allowed = {'validated', 'reused_validated_HSA_template', 'RESP_capped_Amber_and_OpenMM_validated'}
+    manifest_path = source / 'manifest.json'
+    if manifest_path.is_symlink() or not manifest_path.is_file():
+        raise ValueError(f'Unsafe or missing manifest.json in {source}')
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     accepted = []
+    data = {}
     for row in manifest.get('templates', []):
-        if row.get('status') not in allowed:
+        if row.get('status') not in _ACCEPTED_STATUSES:
             continue
         name = row.get('name', '')
         if len(name) != 3 or not name.isalnum():
@@ -28,17 +32,14 @@ def export_residue_library(source, destination, *, mode=None):
         path = source / (name + '.lib')
         if not path.is_file() or path.is_symlink():
             raise ValueError(f'Validated template {name} is missing')
-        if hashlib.sha256(path.read_bytes()).hexdigest() != row.get('library_sha256'):
+        raw_bytes = path.read_bytes()
+        if hashlib.sha256(raw_bytes).hexdigest() != row.get('library_sha256'):
             raise ValueError(f'Validated template {name} hash differs from its manifest')
         accepted.append(name)
-    data = {
-        path.name: path.read_bytes()
-        for path in source.iterdir()
-        if path.is_file() and (
-            path.suffix in {'.json', '.xml', '.csv', '.frcmod'}
-            or path.name in {name + '.lib' for name in accepted}
-        )
-    }
+        data[path.name] = raw_bytes
+    for path in source.iterdir():
+        if path.is_file() and not path.is_symlink() and path.suffix in {'.json', '.xml', '.csv', '.frcmod'}:
+            data[path.name] = path.read_bytes()
     if resolved_mode == 'mixed':
         text = '''# Mixed bivalent terminal residue templates (ASM, GLM, LYM)
 

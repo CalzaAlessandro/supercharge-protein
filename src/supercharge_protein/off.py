@@ -5,11 +5,17 @@ import re
 import shlex
 
 
+_FALLBACK_ELEMENTS = {
+    'CL': 17, 'BR': 35,
+    'H': 1, 'C': 6, 'N': 7, 'O': 8, 'F': 9, 'P': 15, 'S': 16, 'I': 53,
+}
+
+
 @lru_cache(maxsize=256)
 def _parse(path, mtime_ns, size):
     """Parse one OFF file; the file stamp in the key invalidates edited libraries."""
     sections, current = {}, None
-    with open(path) as handle:
+    with open(path, encoding='utf-8') as handle:
         for line in handle.read().splitlines():
             header = re.match(r'^!entry\.([^.]+)\.unit\.([^ ]+)', line)
             if header:
@@ -26,7 +32,11 @@ def _parse(path, mtime_ns, size):
         atoms = []
         for row in sections[name, 'atoms']:
             z = int(row[6])
-            z = z if z > 0 else {'H': 1, 'C': 6, 'N': 7, 'O': 8, 'S': 16}[row[0].lstrip('0123456789')[0]]
+            if z <= 0:
+                stripped = row[0].lstrip('0123456789').upper()
+                z = _FALLBACK_ELEMENTS.get(stripped[:2], _FALLBACK_ELEMENTS.get(stripped[:1]))
+                if z is None:
+                    raise ValueError(f'{path}: cannot infer atomic number for atom {row[0]!r}')
             atoms.append((row[0], row[1], z, float(row[7])))
         units[name] = (tuple(atoms),
                        tuple(tuple(float(v) for v in row) for row in sections.get((name, 'positions'), [])),

@@ -1,5 +1,4 @@
 """Selected-engine restrained minimization, always serial and never MD."""
-import hashlib
 import logging
 import math
 import os
@@ -9,6 +8,8 @@ import shutil
 import subprocess
 import numpy as np
 
+from ._hashing import sha256_file as _sha_file
+
 LOG = logging.getLogger(__name__)
 
 
@@ -17,7 +18,10 @@ def amber_executable(engine='amber', executable=None):
     for name in choices:
         found=shutil.which(str(name))
         if not found:
-            found=str(Path(os.environ.get('AMBERHOME',''))/'bin'/str(name))
+            amber_home=os.environ.get('AMBERHOME','').strip()
+            if not amber_home:
+                continue
+            found=str(Path(amber_home)/'bin'/str(name))
             if not Path(found).is_file() or not os.access(found,os.X_OK):continue
         basename=Path(found).name.lower()
         if 'mpi' in basename or 'cuda' in basename or basename not in {'sander','pmemd'}:
@@ -48,8 +52,8 @@ def group_restraints(indices, weight):
         if ranges and index+1==ranges[-1][1]+1:ranges[-1][1]=index+1
         else:ranges.append([index+1,index+1])
     lines=['Native backbone and disulfide atoms',f'{weight:.12g}']
-    for offset in range(0,len(ranges),7):
-        lines.append('ATOM '+' '.join(str(i) for pair in ranges[offset:offset+7] for i in pair))
+    for offset in range(0,len(ranges),5):
+        lines.append('ATOM '+' '.join(str(i) for pair in ranges[offset:offset+5] for i in pair))
     return '\n'.join(lines+['END','END'])+'\n'
 
 
@@ -92,13 +96,21 @@ def minimize(structure,folder,*,force_field='ff14SB',engine='openmm',executable=
     if engine=='openmm':
         from openmm import Context,VerletIntegrator,CustomExternalForce,LocalEnergyMinimizer,Platform,unit
         typed,system=parameterize(structure,folder,force_field=force_field,implicit=True,names=names,mode=resolved_mode,extra_folder=extra_folder,mixed_folder=mixed_folder)
-        info=inspect_structure(typed,mode=resolved_mode)
-        indices=tuple(sorted(set(int(i) for i in (info.protected_atoms if restraint_indices is None else restraint_indices))))
-        if indices and (indices[0]<0 or indices[-1]>=len(info.atoms)):raise ValueError('Invalid restraint indices')
+        if restraint_indices is None:
+            info=inspect_structure(typed,mode=resolved_mode)
+            coords=info.coordinates
+            atom_count=len(info.atoms)
+            raw_indices=info.protected_atoms
+        else:
+            coords=np.asarray(typed.coordinates,float)
+            atom_count=len(typed.atoms)
+            raw_indices=restraint_indices
+        indices=tuple(sorted(set(int(i) for i in raw_indices)))
+        if indices and (indices[0]<0 or indices[-1]>=atom_count):raise ValueError('Invalid restraint indices')
         effective_restraint=float(restraint_kcal_A2) if indices else 0.0
         if indices and effective_restraint>0:
-            ref=np.asarray(reference_positions if reference_positions is not None else typed.coordinates,float)
-            if ref.shape!=info.coordinates.shape or not np.isfinite(ref).all():raise ValueError('Invalid reference coordinates')
+            ref=np.asarray(reference_positions if reference_positions is not None else coords,float)
+            if ref.shape!=coords.shape or not np.isfinite(ref).all():raise ValueError('Invalid reference coordinates')
             restraint=CustomExternalForce('k*((x-x0)^2+(y-y0)^2+(z-z0)^2)')
             restraint.addGlobalParameter('k',effective_restraint*418.4)
             for name in ('x0','y0','z0'):restraint.addPerParticleParameter(name)
@@ -130,7 +142,7 @@ def minimize(structure,folder,*,force_field='ff14SB',engine='openmm',executable=
                         break
                     # Pure steepest-descent nudge (no dynamics) to step off GBn2 step discontinuities.
                     cur_step=step_nm
-                    cur_pos,cur_f,cur_e=pos_nm,forces_kj,energy
+                    cur_pos,cur_f=pos_nm,forces_kj
                     for _ in range(10):
                         fmax=float(np.linalg.norm(cur_f,axis=1).max())
                         if not np.isfinite(fmax) or fmax<=0.0:
@@ -144,7 +156,7 @@ def minimize(structure,folder,*,force_field='ff14SB',engine='openmm',executable=
                             if cur_step<1e-6:
                                 break
                             continue
-                        cur_pos,cur_f,cur_e=cpos,cf,ce
+                        cur_pos,cur_f=cpos,cf
                         if crms<best[1]:
                             best=(cxyz,crms,ce,cqty)
                         if crms<=limit:
@@ -159,7 +171,7 @@ def minimize(structure,folder,*,force_field='ff14SB',engine='openmm',executable=
 
         properties={'Threads':str(threads)} if platform=='CPU' else {}
         primary_bridge=(0.001,0.0005,0.0002) if max_iterations>=50 else ()
-        xyz,rms,energy,pos_qty=_run_openmm(platform,properties,info.coordinates*unit.angstrom,bridge_steps=primary_bridge)
+        xyz,rms,energy,pos_qty=_run_openmm(platform,properties,coords*unit.angstrom,bridge_steps=primary_bridge)
         polish_platform=None
         if np.isfinite(xyz).all() and np.isfinite([rms,energy]).all() and rms>limit and max_iterations>=50 and platform in {'OpenCL','CUDA'}:
             polish_bridge=(0.001,0.0005)
@@ -195,13 +207,21 @@ def minimize(structure,folder,*,force_field='ff14SB',engine='openmm',executable=
     if directory is None:raise ValueError('Amber minimization needs its own output directory')
     out=Path(directory);out.mkdir(parents=True,exist_ok=False)
     typed,_=parameterize(structure,folder,force_field=force_field,names=names,mode=resolved_mode,extra_folder=extra_folder,mixed_folder=mixed_folder)
-    info=inspect_structure(typed,mode=resolved_mode)
-    indices=tuple(sorted(set(int(i) for i in (info.protected_atoms if restraint_indices is None else restraint_indices))))
-    if indices and (indices[0]<0 or indices[-1]>=len(info.atoms)):raise ValueError('Invalid restraint indices')
+    if restraint_indices is None:
+        info=inspect_structure(typed,mode=resolved_mode)
+        coords=info.coordinates
+        atom_count=len(info.atoms)
+        raw_indices=info.protected_atoms
+    else:
+        coords=np.asarray(typed.coordinates,float)
+        atom_count=len(typed.atoms)
+        raw_indices=restraint_indices
+    indices=tuple(sorted(set(int(i) for i in raw_indices)))
+    if indices and (indices[0]<0 or indices[-1]>=atom_count):raise ValueError('Invalid restraint indices')
     effective_restraint=float(restraint_kcal_A2) if indices else 0.0
     use_restraints=bool(indices) and effective_restraint>0
-    ref=np.asarray(reference_positions if reference_positions is not None else info.coordinates,float)
-    if ref.shape!=info.coordinates.shape or not np.isfinite(ref).all():raise ValueError('Invalid reference coordinates')
+    ref=np.asarray(reference_positions if reference_positions is not None else coords,float)
+    if ref.shape!=coords.shape or not np.isfinite(ref).all():raise ValueError('Invalid reference coordinates')
     from .amber_bundle import merge_bonded_types
     parm=parmed.amber.AmberParm.from_structure(typed)
     merge_bonded_types(parm)
@@ -218,7 +238,8 @@ def minimize(structure,folder,*,force_field='ff14SB',engine='openmm',executable=
         parm.coordinates=ref;parm.save(str(out/'reference.rst7'),format='rst7',overwrite=False)
     (out/'min.in').write_text(amber_input(indices,restraint=effective_restraint,
         tolerance=tolerance_kcal_A,max_iterations=max_iterations))
-    env=dict(os.environ,OMP_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1',MKL_NUM_THREADS='1')
+    from .dependencies import external_program_environment
+    env=dict(external_program_environment(binary),OMP_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1',MKL_NUM_THREADS='1')
     amber_cmd=[binary,'-O','-i','min.in','-o','min.out','-p','protein.parm7','-c','input.rst7']
     if use_restraints:
         amber_cmd.extend(['-ref','reference.rst7'])
@@ -232,11 +253,12 @@ def minimize(structure,folder,*,force_field='ff14SB',engine='openmm',executable=
     if result.returncode:raise RuntimeError('Amber minimization failed; inspect '+str(out/'engine.log'))
     record=parse_amber_minimum((out/'min.out').read_text(),tolerance_kcal_A)
     xyz=np.asarray(parmed.load_file(str(out/'protein.parm7'),xyz=str(out/'min.rst7')).coordinates)
-    if xyz.shape!=info.coordinates.shape or not np.isfinite(xyz).all():raise RuntimeError('Invalid Amber minimum coordinates')
+    if xyz.shape!=coords.shape or not np.isfinite(xyz).all():raise RuntimeError('Invalid Amber minimum coordinates')
     typed.coordinates=xyz
     typed,_=parameterize(typed,folder,force_field=force_field,names=names,mode=resolved_mode,extra_folder=extra_folder,mixed_folder=mixed_folder)
     record.update(backend='Amber GBn2',force_field=force_field,implicit_salt_M=0.,executable=binary,
-        executable_sha256=hashlib.sha256(Path(binary).read_bytes()).hexdigest(),threads=1,
-        restraint_atoms=list(indices),restraint_kcal_mol_A2=restraint_kcal_A2,
+        executable_sha256=_sha_file(binary),threads=1,
+        restraint_atoms=list(indices),restraint_atom_count=len(indices) if use_restraints else 0,
+        restraint_kcal_mol_A2=effective_restraint,
         radii='Amber GBn2 uses mbondi3; PB ranking uses separately assigned mbondi2')
     return typed,record

@@ -12,6 +12,7 @@ import math
 import os
 from pathlib import Path
 import re
+import stat
 import xml.etree.ElementTree as E
 
 from .modes import infer_mode_from_library, mode_spec
@@ -135,19 +136,27 @@ def _parse_frcmod(path):
             if not m:
                 raise ValueError(f'{path.name}:{lineno}: malformed DIHE entry: {stripped!r}')
             idivf = float(m.group(5))
-            if idivf <= 0:
-                raise ValueError(f'{path.name}:{lineno}: DIHE divisor must be positive: {stripped!r}')
+            pk, phase_deg, pn = float(m.group(6)), float(m.group(7)), float(m.group(8))
+            if not all(math.isfinite(v) for v in (idivf, pk, phase_deg, pn)) or idivf <= 0:
+                raise ValueError(f'{path.name}:{lineno}: invalid DIHE numeric values: {stripped!r}')
+            if abs(int(round(pn))) == 0:
+                raise ValueError(f'{path.name}:{lineno}: DIHE periodicity must be nonzero: {stripped!r}')
             sections['DIHE'].append((
                 (m.group(1).strip(), m.group(2).strip(), m.group(3).strip(), m.group(4).strip()),
-                idivf, float(m.group(6)), float(m.group(7)), float(m.group(8)),
+                idivf, pk, phase_deg, pn,
             ))
         elif current == 'IMPROPER':
             m = _FRCMOD_IMPROPER_RE.match(line)
             if not m:
                 raise ValueError(f'{path.name}:{lineno}: malformed IMPROPER entry: {stripped!r}')
+            pk, phase_deg, pn = float(m.group(5)), float(m.group(6)), float(m.group(7))
+            if not all(math.isfinite(v) for v in (pk, phase_deg, pn)):
+                raise ValueError(f'{path.name}:{lineno}: invalid IMPROPER numeric values: {stripped!r}')
+            if abs(int(round(pn))) == 0:
+                raise ValueError(f'{path.name}:{lineno}: IMPROPER periodicity must be nonzero: {stripped!r}')
             sections['IMPROPER'].append((
                 (m.group(1).strip(), m.group(2).strip(), m.group(3).strip(), m.group(4).strip()),
-                float(m.group(5)), float(m.group(6)), float(m.group(7)),
+                pk, phase_deg, pn,
             ))
         elif current == 'NONB':
             parts = stripped.split()
@@ -186,7 +195,13 @@ def append_frcmod_xml(root, bundle, native, *, include_nonbonded=True):
     if atom_types_el is None:
         atom_types_el = E.SubElement(root, 'AtomTypes')
     extra_types, extra_nb = {}, {}
+    seen_mass = {}
     for name, mass in bundle['MASS']:
+        if name in seen_mass:
+            if abs(seen_mass[name] - mass) > 1e-6:
+                raise ValueError(f'Conflicting MASS entry for atom type {name!r} across frcmod files')
+            continue
+        seen_mass[name] = mass
         tname = type_prefix + name
         el = E.SubElement(atom_types_el, 'Type', name=tname, **{'class': class_prefix + name},
                           element=_element_for_mass(mass), mass=f'{mass:.4f}')
@@ -196,7 +211,15 @@ def append_frcmod_xml(root, bundle, native, *, include_nonbonded=True):
         bonds_el = root.find('HarmonicBondForce')
         if bonds_el is None:
             bonds_el = E.SubElement(root, 'HarmonicBondForce')
+        seen_bonds = {}
         for a, b, k_amber, req in bundle['BOND']:
+            canon = min((a, b), (b, a))
+            if canon in seen_bonds:
+                prev_k, prev_req = seen_bonds[canon]
+                if abs(prev_k - k_amber) > 1e-6 or abs(prev_req - req) > 1e-6:
+                    raise ValueError(f'Conflicting BOND entry for {canon[0]}-{canon[1]} across frcmod files')
+                continue
+            seen_bonds[canon] = (k_amber, req)
             E.SubElement(bonds_el, 'Bond', class1=cls(a), class2=cls(b),
                          length=f'{req * 0.1:.6f}', k=f'{k_amber * 836.8:.6f}')
 
@@ -204,7 +227,15 @@ def append_frcmod_xml(root, bundle, native, *, include_nonbonded=True):
         angles_el = root.find('HarmonicAngleForce')
         if angles_el is None:
             angles_el = E.SubElement(root, 'HarmonicAngleForce')
+        seen_angles = {}
         for a, b, c, k_amber, deg in bundle['ANGLE']:
+            canon = min((a, b, c), (c, b, a))
+            if canon in seen_angles:
+                prev_k, prev_deg = seen_angles[canon]
+                if abs(prev_k - k_amber) > 1e-6 or abs(prev_deg - deg) > 1e-6:
+                    raise ValueError(f'Conflicting ANGLE entry for {canon[0]}-{canon[1]}-{canon[2]} across frcmod files')
+                continue
+            seen_angles[canon] = (k_amber, deg)
             E.SubElement(angles_el, 'Angle', class1=cls(a), class2=cls(b), class3=cls(c),
                          angle=f'{math.radians(deg):.10f}', k=f'{k_amber * 8.368:.6f}')
 
@@ -234,12 +265,18 @@ def append_frcmod_xml(root, bundle, native, *, include_nonbonded=True):
                 attrs[f'phase{idx}'] = f'{phase_rad:.10f}'
                 attrs[f'k{idx}'] = f'{k_kj:.10f}'
             E.SubElement(dihe_el, 'Proper', **attrs)
+        seen_impropers = set()
         for (a, b, c, d), pk, phase_deg, pn in bundle.get('IMPROPER', ()):
+            per = abs(int(round(pn)))
+            imp_key = ((a, b, c, d), round(pk, 8), round(phase_deg, 8), per)
+            if imp_key in seen_impropers:
+                continue
+            seen_impropers.add(imp_key)
             # Amber IMPROPER places the central atom at position 3 (c); OpenMM places it at class1.
             E.SubElement(
                 dihe_el, 'Improper',
                 class1=cls(c), class2=cls(a), class3=cls(b), class4=cls(d),
-                periodicity1=str(abs(int(round(pn)))),
+                periodicity1=str(per),
                 phase1=f'{math.radians(phase_deg):.10f}',
                 k1=f'{pk * 4.184:.10f}',
             )
@@ -251,7 +288,14 @@ def append_frcmod_xml(root, bundle, native, *, include_nonbonded=True):
             nb_el = E.SubElement(root, 'NonbondedForce', **nb_native.attrib)
             if any(a.tag == 'UseAttributeFromResidue' for a in nb_native):
                 E.SubElement(nb_el, 'UseAttributeFromResidue', name='charge')
+        seen_nonb = {}
         for name, rmin, eps in bundle['NONB']:
+            if name in seen_nonb:
+                prev_rmin, prev_eps = seen_nonb[name]
+                if abs(prev_rmin - rmin) > 1e-6 or abs(prev_eps - eps) > 1e-6:
+                    raise ValueError(f'Conflicting NONB entry for atom type {name!r} across frcmod files')
+                continue
+            seen_nonb[name] = (rmin, eps)
             sigma = rmin * 2.0 * (2.0 ** (-1.0 / 6.0)) * 0.1
             epsilon = eps * 4.184
             tname = type_prefix + name
@@ -311,10 +355,13 @@ def custom_xml(folder, force_field, names=None, *, data_dir=None, mode=None, ext
     def basic_type(amber_type, atomic_number):
         aliases = {'2C': 'CT', '3C': 'CT', 'CX': 'CT', 'C8': 'CT', 'CO': 'C'}
         symbols = {1: 'H', 6: 'C', 7: 'N', 8: 'O', 9: 'F', 15: 'P', 16: 'S', 17: 'Cl', 35: 'Br', 53: 'I'}
+        symbol = symbols.get(atomic_number)
+        if symbol is None:
+            raise ValueError(f'{force_field}: unsupported atomic number {atomic_number} for {amber_type}')
         for wanted in (amber_type, aliases.get(amber_type, amber_type)):
             matches = [name for name, row in types.items()
                        if normalized(row.get('class', '')) == wanted
-                       and row.get('element') == symbols[atomic_number]]
+                       and row.get('element') == symbol]
             preferred = 'protein-' + wanted
             if preferred in matches:
                 return preferred
@@ -491,11 +538,18 @@ def load_forcefield(folder, force_field='ff14SB', implicit=False, names=None, *,
         lib_paths = [folder_path / f'{name}.lib' for name in names_key]
     for path in dict.fromkeys(folders.values()):
         lib_paths.extend(sorted(path.glob('*.frcmod')))
-    stamp = tuple(
-        (str(p), st.st_mtime_ns, st.st_size) if p.is_file() else (str(p), None, None)
-        for p in lib_paths
-        for st in ((p.stat(),) if p.is_file() else (None,))
-    )
+    stamp_items = []
+    for p in lib_paths:
+        try:
+            st = p.stat()
+        except OSError:
+            stamp_items.append((str(p), None, None))
+        else:
+            if stat.S_ISREG(st.st_mode):
+                stamp_items.append((str(p), st.st_mtime_ns, st.st_size))
+            else:
+                stamp_items.append((str(p), None, None))
+    stamp = tuple(stamp_items)
     return _cached_forcefield(
         os.fspath(folder_path),
         os.fspath(extra_path) if extra_path is not None else None,

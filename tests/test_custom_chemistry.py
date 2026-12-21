@@ -21,7 +21,6 @@ def _write_acetylated_lysine_library(root: Path, *, allow_partial: bool = True) 
     # (-C(=O)-CH2-CH2-COO-) to an acetyl group (-C(=O)-CH3) and assigning custom atom type XA to CE.
     lsu_path = default_parameters('anionize') / 'LSU.lib'
     unit = read_units(lsu_path)['LSU']
-    atoms_by_name = {a['name']: a for a in unit['atoms']}
     pos_by_name = {a['name']: np.asarray(unit['positions'][i], dtype=float) for i, a in enumerate(unit['atoms'])}
 
     # Keep all native LYS atoms + amide carbonyl S1/S2 + methyl carbon S3 (renamed from CH2 to CH3) + its two Hs
@@ -182,7 +181,6 @@ def _make_ala_lys_gly_pdb(path: Path) -> Path:
     """Build a minimal valid 3-residue ALA-LYS-GLY peptide using PDBFixer + OpenMM."""
     import openmm
     import openmm.app as app
-    import parmed as pmd
 
     # Reuse the bundled anionize peptide (LYS-GLY-LYS) and mutate via PDBFixer? Even simpler:
     # build an ALA-LYS-GLY topology cleanly from Amber residue templates using openmm Modeller or PDBFixer.

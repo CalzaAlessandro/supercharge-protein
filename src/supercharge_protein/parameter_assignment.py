@@ -10,7 +10,7 @@ import numpy as np
 
 from .catalog import by_name, find_any, use_parameter_libraries
 from .forcefields import check_bonded_coverage, data_directory, load_forcefield, profile
-from .modes import infer_mode_from_library
+from .modes import infer_mode_from_library, normalize_mode
 from .off import read_units
 from .resources import companion_parameters, mixed_parameters
 
@@ -48,6 +48,10 @@ def _residue_template_owners(structure):
         if len(matches) == 1:
             owner_mode = matches[0][0]
         else:
+            if not has_prev[idx] and not has_next[idx]:
+                raise ValueError(
+                    f'Ambiguous isolated residue template {name}: cannot distinguish N- vs C-terminal context without peptide bonds'
+                )
             context = 'n_terminal' if not has_prev[idx] else ('c_terminal' if not has_next[idx] else 'internal')
             by_ctx = [m for m, s in matches if s['context'] == context]
             if len(by_ctx) != 1:
@@ -67,10 +71,10 @@ def _graph(structure):
     return {tuple(sorted((b.atom1.idx, b.atom2.idx))) for b in structure.bonds}
 
 
-def _assigned_atom_types(ff, topology):
+def _assigned_atom_types(ff, topology, residue_templates=None):
     """Use the actual graph match, including equivalent H-name permutations."""
     data = ff._SystemData(topology)
-    ff._matchAllResiduesToTemplates(data, topology, {}, False)
+    ff._matchAllResiduesToTemplates(data, topology, residue_templates or {}, False)
     return {a.index: data.atomType[a] for a in topology.atoms()}
 
 
@@ -119,7 +123,7 @@ def _expected_cmap(ff, topology, force_field, *, atom_types=None):
 def parameterize(structure, folder, force_field='ff14SB', implicit=False, names=None, *,
                  mode=None, extra_folder=None, mixed_folder=None):
     """Return (ParmEd structure, OpenMM System), preserving graph and fitted q."""
-    resolved_mode = infer_mode_from_library(folder) if mode is None else mode
+    resolved_mode = normalize_mode(infer_mode_from_library(folder) if mode is None else mode)
     other_mode = 'anionize' if resolved_mode == 'cationize' else 'cationize'
     lib_kwargs = {resolved_mode: folder}
     if extra_folder is not None:
@@ -141,7 +145,7 @@ def _parameterize_impl(structure, folder, force_field='ff14SB', implicit=False, 
     from openmm.app import NoCutoff
     from parmed.tools.actions import changeRadii
 
-    resolved_mode = infer_mode_from_library(folder) if mode is None else mode
+    resolved_mode = normalize_mode(infer_mode_from_library(folder) if mode is None else mode)
     other_mode = 'anionize' if resolved_mode == 'cationize' else 'cationize'
     owners = _residue_template_owners(structure)
     used_modes = {owner_mode for owner_mode, _ in owners.values()}
@@ -228,7 +232,7 @@ def _parameterize_impl(structure, folder, force_field='ff14SB', implicit=False, 
     error = max(errors, default=0.0)
     if error > 1e-7:
         raise ValueError('Parameter assignment changed fitted RESP charges')
-    template_types = _assigned_atom_types(ff, topology)
+    template_types = _assigned_atom_types(ff, topology, residue_templates)
     actual_cmap = sum(f.getNumTorsions() for f in system.getForces() if type(f).__name__ == 'CMAPTorsionForce')
     expected_cmap = _expected_cmap(ff, topology, force_field, atom_types=template_types)
     if actual_cmap != expected_cmap:

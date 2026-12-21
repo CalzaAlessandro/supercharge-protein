@@ -284,7 +284,7 @@ error:
 - **Plain-text list** (`my_sites.txt`, `#` comments ignored; chain optional for
   single-chain inputs):
   ```text
-  # chain:residue[:side|terminal] — cationize example with bivalent C-term GLU585
+  # chain:residue[:side|terminal]: cationize example with bivalent C-term GLU585
   A:56
   A:GLU60
   A:585:terminal    # C-terminal alpha-carboxyl of GLU585

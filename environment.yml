@@ -9,7 +9,7 @@ dependencies:
   - openmm>=8.6,<8.7
   - pdbfixer>=1.12,<2
   - parmed>=4.3
-  - propka>=3.5
+  - propka>=3.5,<4
   - pip
   - pip:
       - --no-deps

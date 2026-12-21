@@ -14,9 +14,14 @@ def _separate_cmap_types(structure):
     Lennard-Jones values are unchanged and bonded terms are written inline.
     """
     grids={}
+    type_to_index={}
     for term in structure.cmaps:
-        grid=(term.type.resolution,)+tuple(float(value) for value in term.type.grid)
-        index=grids.setdefault(grid,len(grids))
+        tid=id(term.type)
+        index=type_to_index.get(tid)
+        if index is None:
+            grid=(term.type.resolution,)+tuple(float(value) for value in term.type.grid)
+            index=grids.setdefault(grid,len(grids))
+            type_to_index[tid]=index
         atom=term.atom3
         if index and not atom.type.endswith(f'_M{index}'):  # The first grid keeps the original name.
             atom.atom_type=copy.copy(atom.atom_type)
@@ -38,12 +43,19 @@ def write_gromacs(structure, directory):
     # ParmEd's generic deepcopy omits its symmetry attribute; its public copy
     # constructor also preserves a complete, independently typed Structure.
     isolated=structure.copy(pmd.Structure)
+    copied_types={}
     for atom in isolated.atoms:
-        atom.type='CP_'+atom.type
-        atom.atom_type=copy.copy(atom.atom_type)
-        atom.atom_type.name=atom.type
-        if atom.atom_type._bond_type is not None:
-            atom.atom_type._bond_type='CP_'+atom.atom_type._bond_type
+        new_type='CP_'+atom.type
+        atom.type=new_type
+        key=(id(atom.atom_type),new_type)
+        cached=copied_types.get(key)
+        if cached is None:
+            cached=copy.copy(atom.atom_type)
+            cached.name=new_type
+            if cached._bond_type is not None:
+                cached._bond_type='CP_'+cached._bond_type
+            copied_types[key]=cached
+        atom.atom_type=cached
     _separate_cmap_types(isolated)
     topology=pmd.gromacs.GromacsTopologyFile.from_structure(isolated)
     top=io.StringIO()

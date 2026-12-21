@@ -63,6 +63,21 @@ def _positive(value, name):
         raise ValueError(f'{name} must be finite and positive')
 
 
+def _apply_solvent_mask(points, weight, tree, reach, contact, window_A):
+    pairs = cKDTree(points).sparse_distance_matrix(tree, reach, output_type='ndarray')
+    delta = pairs['v'] - contact[pairs['j']]
+    close = delta < window_A
+    if np.any(close):
+        pi = pairs['i'][close]
+        factor = _smooth(delta[close], window_A)
+        blocked = np.bincount(pi[factor == 0], minlength=len(points)) > 0
+        live = factor > 0
+        log_factor = np.bincount(pi[live], weights=np.log(factor[live]), minlength=len(points))
+        weight = np.where(blocked, 0.0, weight * np.exp(log_factor))
+    keep = weight > 0
+    return points[keep], weight[keep]
+
+
 def sample_sites(coordinates, lj_radii_A, groups, probe_radius_A, *, spacing_A=1.0,
                  sphere_radius_A=5.0, window_A=WINDOW_A, tree=None, mode='cationize'):
     """Sample every group on a lattice fixed to its own local frame."""
@@ -110,17 +125,12 @@ def sample_sites(coordinates, lj_radii_A, groups, probe_radius_A, *, spacing_A=1
             weight = _smooth(sphere_radius_A - edge, window_A)
             keep = weight > 0
             points, weight = points[keep], weight[keep]
-            pairs = cKDTree(points).sparse_distance_matrix(tree, reach, output_type='ndarray')
-            factor = _smooth(pairs['v'] - contact[pairs['j']], window_A)
-            blocked = np.bincount(pairs['i'][factor == 0], minlength=len(points)) > 0
-            live = factor > 0
-            log_factor = np.bincount(pairs['i'][live], weights=np.log(factor[live]), minlength=len(points))
-            weight = np.where(blocked, 0.0, weight * np.exp(log_factor))
-            keep = weight > 0
-            pieces.append(points[keep])
-            weights.append(weight[keep])
-            indices[candidate_id] = np.arange(offset, offset + int(keep.sum()))
-            offset += int(keep.sum())
+            kept_points, kept_weight = _apply_solvent_mask(points, weight, tree, reach, contact, window_A)
+            pieces.append(kept_points)
+            weights.append(kept_weight)
+            count = len(kept_points)
+            indices[candidate_id] = np.arange(offset, offset + count)
+            offset += count
     else:
         extent = sphere_radius_A + window_A
         n = int(math.ceil(extent / spacing_A))
@@ -147,18 +157,12 @@ def sample_sites(coordinates, lj_radii_A, groups, probe_radius_A, *, spacing_A=1
             side = side / side_norm
             frame = np.array([axis, side, np.cross(axis, side)])
             points = center + base @ frame
-            weight = base_weight
-            pairs = cKDTree(points).sparse_distance_matrix(tree, reach, output_type='ndarray')
-            factor = _smooth(pairs['v'] - contact[pairs['j']], window_A)
-            blocked = np.bincount(pairs['i'][factor == 0], minlength=len(points)) > 0
-            live = factor > 0
-            log_factor = np.bincount(pairs['i'][live], weights=np.log(factor[live]), minlength=len(points))
-            weight = np.where(blocked, 0.0, weight * np.exp(log_factor))
-            keep = weight > 0
-            pieces.append(points[keep])
-            weights.append(weight[keep])
-            indices[candidate_id] = np.arange(offset, offset + int(keep.sum()))
-            offset += int(keep.sum())
+            kept_points, kept_weight = _apply_solvent_mask(points, base_weight, tree, reach, contact, window_A)
+            pieces.append(kept_points)
+            weights.append(kept_weight)
+            count = len(kept_points)
+            indices[candidate_id] = np.arange(offset, offset + count)
+            offset += count
 
     points = np.concatenate(pieces) if pieces else np.empty((0, 3))
     weight = np.concatenate(weights) if weights else np.empty(0)
@@ -329,19 +333,20 @@ def read_site_order(path):
     """Read a site order from ``SITE_ORDER.csv``, a custom CSV, or a plain-text list."""
     file_path = Path(path)
     raw_text = file_path.read_text(encoding='utf-8-sig')
-    content_lines = []
+    non_comment_lines = []
     for line_no, raw in enumerate(raw_text.splitlines(), 1):
-        stripped = raw.split('#', 1)[0].strip()
-        if stripped:
-            content_lines.append((line_no, stripped))
-    if not content_lines:
+        stripped = raw.strip()
+        if not stripped or stripped.startswith('#'):
+            continue
+        non_comment_lines.append((line_no, raw))
+    if not non_comment_lines:
         if file_path.suffix.lower() == '.csv':
             raise ValueError('A site order file needs the columns step and candidate_id, or a residue column')
         raise ValueError('Site order file contains no sites')
-    first_line = content_lines[0][1]
+    first_line = non_comment_lines[0][1].strip()
     is_csv = file_path.suffix.lower() == '.csv' or ',' in first_line
     if is_csv:
-        csv_text = '\n'.join(line for _, line in content_lines) + '\n'
+        csv_text = '\n'.join(line for _, line in non_comment_lines) + '\n'
         reader = csv.DictReader(io.StringIO(csv_text))
         raw_fields = reader.fieldnames or []
         fields = [name.strip().lower() for name in raw_fields]
@@ -386,7 +391,10 @@ def read_site_order(path):
         return specs
 
     specs = []
-    for line_no, text in content_lines:
+    for line_no, raw in non_comment_lines:
+        text = raw.split('#', 1)[0].strip()
+        if not text:
+            continue
         context = f'Site order line {line_no}'
         if ',' in text:
             raise ValueError(f'{context}: unexpected comma in plain-text site order (add a CSV header such as chain,residue,group)')

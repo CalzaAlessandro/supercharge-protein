@@ -79,29 +79,47 @@ def mode_spec(mode: str | None) -> ModeSpec:
     return SPECS[normalize_mode(mode)]
 
 
-def infer_mode_from_library(library: str | Path | None, default: str = 'cationize') -> str:
+def infer_mode_from_library(library: str | Path | None, default: str = 'cationize', *, allow_mixed: bool = False) -> str:
     """Infer 'cationize' vs 'anionize' from a residue library directory or manifest."""
     if library is None:
         return normalize_mode(default)
     path = Path(library)
     manifest_path = path / 'manifest.json'
     if manifest_path.is_file():
+        data = None
         try:
             data = json.loads(manifest_path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            data = None
+        if isinstance(data, dict):
             declared = str(data.get('mode', '') or '').strip().lower()
             if declared in SPECS:
                 return declared
-            names = {row.get('name') for row in data.get('templates', [])}
+            if declared == 'mixed':
+                if allow_mixed:
+                    return 'mixed'
+                raise ValueError(
+                    f'Library {path} declares mode="mixed"; mixed bivalent libraries cannot be used as a primary single-mode library'
+                )
+            names = {row.get('name') for row in data.get('templates', []) if isinstance(row, dict)}
             if 'LSU' in names or 'ALZ' in names or 'LSB' in names:
                 return 'anionize'
             if 'ASC' in names or 'GLC' in names or 'LET' in names:
                 return 'cationize'
-        except (OSError, ValueError):
-            pass
+            if 'ASM' in names or 'GLM' in names or 'LYM' in names:
+                if allow_mixed:
+                    return 'mixed'
+                raise ValueError(
+                    f'Library {path} contains mixed bivalent templates and cannot be used as a primary single-mode library'
+                )
     if (path / 'anionize_torsions.frcmod').is_file() or (path / 'LSU.lib').is_file():
         return 'anionize'
     if (path / 'cationize_torsions.frcmod').is_file() or (path / 'ASC.lib').is_file():
         return 'cationize'
     if path.name in SPECS:
         return path.name
+    if path.name == 'mixed':
+        if allow_mixed:
+            return 'mixed'
+        raise ValueError(f'Library {path} is a mixed parameter library and cannot be used as a primary single-mode library')
     return normalize_mode(default)

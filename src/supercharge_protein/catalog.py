@@ -118,18 +118,31 @@ MIXED_TEMPLATES = [
 ]
 
 
+_BUILTIN_TEMPLATES: dict[str, tuple[dict, ...]] = {
+    'cationize': tuple(_cationize_templates()),
+    'anionize': tuple(_anionize_templates()),
+    'mixed': tuple(MIXED_TEMPLATES),
+}
+_BUILTIN_BY_NAME: dict[str, dict[str, dict]] = {
+    m: {item['name']: item for item in rows}
+    for m, rows in _BUILTIN_TEMPLATES.items()
+}
+
+
+def _clone_entry(item: dict) -> dict:
+    return dict(item, modified_groups=list(item['modified_groups']))
+
+
 def _builtin_templates(mode: str = 'cationize'):
-    if (mode or '').strip().lower() == 'mixed':
-        return [dict(item, modified_groups=list(item['modified_groups'])) for item in MIXED_TEMPLATES]
-    resolved = normalize_mode(mode)
-    return _cationize_templates() if resolved == 'cationize' else _anionize_templates()
+    resolved = 'mixed' if (mode or '').strip().lower() == 'mixed' else normalize_mode(mode)
+    return [_clone_entry(item) for item in _BUILTIN_TEMPLATES[resolved]]
 
 
 def is_builtin_template(name: str, mode: str | None = None) -> bool:
     modes = ('cationize', 'anionize', 'mixed') if mode is None else (
         ('mixed',) if (mode or '').strip().lower() == 'mixed' else (normalize_mode(mode),)
     )
-    return any(item['name'] == name for m in modes for item in _builtin_templates(m))
+    return any(name in _BUILTIN_BY_NAME[m] for m in modes)
 
 
 def load_library_manifest(folder: str | Path, mode: str) -> dict:
@@ -140,10 +153,11 @@ def load_library_manifest(folder: str | Path, mode: str) -> dict:
     if not manifest_path.is_file():
         raise FileNotFoundError(f'Missing manifest.json in parameter library: {path}')
     data = json.loads(manifest_path.read_text(encoding='utf-8'))
-    builtin_names = {item['name'] for item in _builtin_templates(resolved_mode)}
+    builtin_names = set(_BUILTIN_BY_NAME[resolved_mode])
     lib_custom = bool(data.get('custom_chemistry', False))
     allow_partial_flag = bool(data.get('allow_partial', False))
     rows = []
+    seen_names = set()
     for row in data.get('templates', []):
         status = row.get('status')
         if status is not None and status not in _ACCEPTED_STATUSES:
@@ -151,6 +165,9 @@ def load_library_manifest(folder: str | Path, mode: str) -> dict:
         name = str(row.get('name', '')).strip()
         if len(name) != 3 or not name.isalnum():
             raise ValueError(f'Invalid custom residue template name in {manifest_path}: {name!r}')
+        if name in seen_names:
+            raise ValueError(f'Duplicate template name {name!r} in {manifest_path}')
+        seen_names.add(name)
         parent = str(row.get('parent', '')).strip()
         context = str(row.get('context', '')).strip()
         groups = sorted(str(g).strip() for g in row.get('modified_groups', []))
@@ -172,6 +189,7 @@ def load_library_manifest(folder: str | Path, mode: str) -> dict:
         mode=resolved_mode,
         folder=path,
         templates=rows,
+        by_name={r['name']: r for r in rows},
         allow_partial=allow_partial_flag,
         custom_chemistry=lib_custom or any(r['custom_chemistry'] for r in rows),
     )
@@ -209,8 +227,8 @@ def allow_partial(mode: str = 'cationize') -> bool:
 def mixed_templates():
     overrides = _ACTIVE_OVERRIDES.get() or {}
     if 'mixed' in overrides:
-        return [dict(item, modified_groups=list(item['modified_groups'])) for item in overrides['mixed']['templates']]
-    return [dict(item, modified_groups=list(item['modified_groups'])) for item in MIXED_TEMPLATES]
+        return [_clone_entry(item) for item in overrides['mixed']['templates']]
+    return [_clone_entry(item) for item in _BUILTIN_TEMPLATES['mixed']]
 
 
 def templates(mode: str = 'cationize'):
@@ -219,12 +237,18 @@ def templates(mode: str = 'cationize'):
     resolved = normalize_mode(mode)
     overrides = _ACTIVE_OVERRIDES.get() or {}
     if resolved in overrides:
-        return [dict(item, modified_groups=list(item['modified_groups'])) for item in overrides[resolved]['templates']]
-    return _cationize_templates() if resolved == 'cationize' else _anionize_templates()
+        return [_clone_entry(item) for item in overrides[resolved]['templates']]
+    return [_clone_entry(item) for item in _BUILTIN_TEMPLATES[resolved]]
 
 
 def by_name(name: str, mode: str = 'cationize'):
-    return next(item for item in templates(mode) if item['name'] == name)
+    resolved = 'mixed' if (mode or '').strip().lower() == 'mixed' else normalize_mode(mode)
+    overrides = _ACTIVE_OVERRIDES.get() or {}
+    table = overrides[resolved]['by_name'] if resolved in overrides else _BUILTIN_BY_NAME[resolved]
+    entry = table.get(name)
+    if entry is None:
+        raise StopIteration(name)
+    return _clone_entry(entry)
 
 
 def resolve(parent: str, context: str, groups, mode: str = 'cationize'):
@@ -265,19 +289,22 @@ def resolve_mixed(parent: str, context: str):
 
 
 def all_modified_names() -> frozenset[str]:
-    return frozenset(
-        item['name']
-        for mode in ('cationize', 'anionize', 'mixed')
-        for item in templates(mode)
-    )
+    overrides = _ACTIVE_OVERRIDES.get() or {}
+    names = set()
+    for mode in ('cationize', 'anionize', 'mixed'):
+        table = overrides[mode]['by_name'] if mode in overrides else _BUILTIN_BY_NAME[mode]
+        names.update(table)
+    return frozenset(names)
 
 
 def find_any(name: str) -> list[tuple[str, dict]]:
+    overrides = _ACTIVE_OVERRIDES.get() or {}
     matches = []
     for mode in ('cationize', 'anionize', 'mixed'):
-        for item in templates(mode):
-            if item['name'] == name:
-                matches.append((mode, item))
+        table = overrides[mode]['by_name'] if mode in overrides else _BUILTIN_BY_NAME[mode]
+        entry = table.get(name)
+        if entry is not None:
+            matches.append((mode, _clone_entry(entry)))
     return matches
 
 

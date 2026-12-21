@@ -222,7 +222,7 @@ def export_mutation_pdb(structure) -> tuple[str, dict]:
         raise ValueError('Structure exceeds PDB index limits; use a direct topology or mmCIF backend')
     serials = {atom: i for i, atom in enumerate(structure.atoms)}
     residues = {residue: i for i, residue in enumerate(structure.residues)}
-    bonds, crosslinks, residue_pairs = [], [], set()
+    bonds, crosslinks, peptide_pairs = [], [], set()
     for bond in structure.bonds:
         i, j = serials[bond.atom1], serials[bond.atom2]
         r1, r2 = residues[bond.atom1.residue], residues[bond.atom2.residue]
@@ -230,7 +230,9 @@ def export_mutation_pdb(structure) -> tuple[str, dict]:
         if r1 != r2:
             crosslinks.append(dict(residue1=r1, atom1=bond.atom1.name,
                                   residue2=r2, atom2=bond.atom2.name, order=float(bond.order)))
-            residue_pairs.add(tuple(sorted((r1, r2))))
+            n1, n2 = bond.atom1.name.strip(), bond.atom2.name.strip()
+            if (n1 in {'C', 'C2'} and n2 in {'N', 'N1'}) or (n1 in {'N', 'N1'} and n2 in {'C', 'C2'}):
+                peptide_pairs.add(tuple(sorted((r1, r2))))
     lines, atoms_info, residues_info = [], [], []
     for ri, residue in enumerate(structure.residues):
         _named_atoms(residue.atoms, 'Export residue')
@@ -259,7 +261,7 @@ def export_mutation_pdb(structure) -> tuple[str, dict]:
                                    charge_e=float(atom.charge)))
         next_res = structure.residues[ri+1] if ri+1 < len(structure.residues) else None
         if (residue.ter or next_res is None or next_res.chain != residue.chain
-                or (ri, ri+1) not in residue_pairs):
+                or (ri, ri+1) not in peptide_pairs):
             lines.append('TER\n')
     for i, j, order in bonds:
         lines.append(f'CONECT{i+1:5d}{j+1:5d}\n')

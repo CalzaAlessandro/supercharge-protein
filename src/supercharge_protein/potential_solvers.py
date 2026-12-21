@@ -30,9 +30,12 @@ def screened_coulomb(coordinates, charges, points, *, temperature_K=298., dielec
     for offset in range(0,len(points),256):
         r=cdist(points[offset:offset+256],xyz)
         if np.any(r<1e-10):raise ValueError('A sample point coincides with an atomic charge')
-        screened=r*-kappa_A
-        np.exp(screened,out=screened)
-        screened/=r
+        if kappa_A == 0.0:
+            screened = 1.0 / r
+        else:
+            screened=r*-kappa_A
+            np.exp(screened,out=screened)
+            screened/=r
         result[offset:offset+256]=bjerrum_A*(screened@q)
     return result
 
@@ -60,12 +63,19 @@ def pbsa_input(*,temperature_K,salt_M,spacing_A,solute_dielectric,solvent_dielec
 from .amber_bundle import merge_bonded_types
 
 
-def run_pbsa(structure, info, sample_points, out, config, *, keep_map=False,nonlinear=False):
+def run_pbsa(structure, info, sample_points, out, config, *, keep_map=False, nonlinear=False, provenance=None):
     import parmed as pmd
     from .dependencies import external_program_environment
-    out=Path(out);out.mkdir(parents=True,exist_ok=False)
     binary=shutil.which(str(config.executable))
     if binary is None:raise APBSError('PBSA executable is unavailable')
+    span=float(np.max(np.ptp(info.coordinates,axis=0)))
+    fillratio=max(2.,1+2*config.padding_A/max(span,1.))
+    est_axes=np.maximum(np.ptp(info.coordinates,axis=0),1.0)*fillratio/config.spacing_A+1.0
+    if not np.isfinite(est_axes).all() or float(np.prod(est_axes))>config.max_grid_points:
+        raise ValueError('PBSA grid dimensions exceed max_grid_points')
+    inputs=dict(provenance or {})
+    json.dumps(inputs,allow_nan=False)
+    out=Path(out);out.mkdir(parents=True,exist_ok=False)
     # PBSA consumes charges, coordinates and intrinsic radii from this dedicated
     # input. Round-trip them rather than letting PBSA infer standard radii.
     amber=pmd.amber.AmberParm.from_structure(structure)
@@ -75,8 +85,6 @@ def run_pbsa(structure, info, sample_points, out, config, *, keep_map=False,nonl
     restored=pmd.load_file(str(top),xyz=str(rst))
     np.testing.assert_allclose([a.charge for a in restored.atoms],info.charges_e,atol=2e-7,rtol=0)
     np.testing.assert_allclose([a.solvent_radius for a in restored.atoms],info.pb_radii_A,atol=1e-7,rtol=0)
-    span=float(np.max(np.ptp(info.coordinates,axis=0)))
-    fillratio=max(2.,1+2*config.padding_A/max(span,1.))
     (out/'pbsa.in').write_text(pbsa_input(temperature_K=config.temperature_K,salt_M=config.salt_M,
         spacing_A=config.spacing_A,solute_dielectric=config.solute_dielectric,solvent_dielectric=config.solvent_dielectric,
         ion_radius_A=config.ion_radius_A,fillratio=fillratio,nonlinear=nonlinear))
@@ -89,8 +97,10 @@ def run_pbsa(structure, info, sample_points, out, config, *, keep_map=False,nonl
     except subprocess.TimeoutExpired as exc:
         raise APBSError(f'PBSA exceeded the {config.timeout_seconds:.0f} s solver limit; '
                         'use linear PBSA, APBS or the screened-Coulomb solver') from exc
+    except OSError as exc:
+        raise APBSError(f'PBSA execution failed: {exc}') from exc
     text=(out/'pbsa.log').read_text(errors='replace')+((out/'pbsa.out').read_text(errors='replace') if (out/'pbsa.out').exists() else '')
-    if process.returncode or re.search(r'(?im)^\s*(?:fatal|error)(?!\s+tolerance)|failed to converg|not converg|maximum.*iterations.*(?:reached|exceed)',text):
+    if process.returncode or re.search(r'(?im)^\s*(?:fatal|error)(?!\s+tolerance)|pb\s+bomb|failed to converg|not converg|maximum.*iterations.*(?:reached|exceed)',text):
         raise APBSError('PBSA failed or did not converge; inspect pbsa.log/pbsa.out')
     path=out/'pbsa_phi.dx'
     if not path.exists():raise APBSError('PBSA did not generate its potential DX map')
@@ -98,13 +108,15 @@ def run_pbsa(structure, info, sample_points, out, config, *, keep_map=False,nonl
     values=pbsa_to_thermal(field.sample(sample_points),config.temperature_K)
     if not np.isfinite(values).all():raise APBSError('Non-finite PBSA potential')
     record=dict(solver='Amber PBSA',physical_model=('nonlinear' if nonlinear else 'linear')+' Poisson-Boltzmann; smooth density surface',
-        config={**asdict(config),'executable':str(binary)},potential_units='kBT/e',native_DX_units='kcal/(mol e)',
+        inputs=inputs,config={**asdict(config),'executable':str(binary)},potential_units='kBT/e',native_DX_units='kcal/(mol e)',
         conversion='DX/(R_kcal*T)',solver_sha256=_sha(binary),topology_sha256=_sha(top),DX_sha256=_sha(path),
         wall_seconds=time.monotonic()-started,map_retained=keep_map,
         radius_policy='RADIOPT=0 requests topology radii; PHIOUT visualization surface follows PBSA conventions and is not identical to APBS smol.',
-        reference='https://ambermd.org/doc12/Amber25.pdf, PBSA sections6.2 and6.5')
+        reference='https://ambermd.org/doc12/Amber25.pdf, PBSA sections 6.2 and 6.5')
     if not keep_map:path.unlink()
-    (out/'PB_COMPLETE.json').write_text(json.dumps(record,indent=2)+'\n')
+    marker=out/'.PB_COMPLETE.json.tmp'
+    marker.write_text(json.dumps(record,indent=2,allow_nan=False)+'\n')
+    marker.replace(out/'PB_COMPLETE.json')
     return values,record
 
 
@@ -114,7 +126,7 @@ def solve(structure, info, grid, out, config, *, solver='apbs', keep_map=False, 
         return run_apbs(info.coordinates,info.charges_e,info.pb_radii_A,grid.points,out,config,
             atom_names=[a.name for a in info.atoms],residue_names=[a.residue_name for a in info.atoms],
             residue_numbers=[a.residue_ordinal for a in info.atoms],provenance=provenance,keep_map=keep_map)
-    if solver=='pbsa':return run_pbsa(structure,info,grid.points,out,config,keep_map=keep_map,nonlinear=pbsa_nonlinear)
+    if solver=='pbsa':return run_pbsa(structure,info,grid.points,out,config,keep_map=keep_map,nonlinear=pbsa_nonlinear,provenance=provenance)
     if solver!='coulomb':raise ValueError('Unknown electrostatic model: '+str(solver))
     out.mkdir(parents=True,exist_ok=False)
     scores=np.zeros(len(grid.points))
@@ -125,5 +137,7 @@ def solve(structure, info, grid, out, config, *, solver='apbs', keep_map=False, 
         accessible_points=int((~grid.blocked).sum()),blocked_points=int(grid.blocked.sum()),
         comparison='Explicit approximate ranking method; not APBS or PBSA and never selected as an automatic fallback')
     np.save(out/'potential_samples.npy',scores)
-    (out/'PB_COMPLETE.json').write_text(json.dumps(record,indent=2)+'\n')
+    marker=out/'.PB_COMPLETE.json.tmp'
+    marker.write_text(json.dumps(record,indent=2,allow_nan=False)+'\n')
+    marker.replace(out/'PB_COMPLETE.json')
     return scores,record

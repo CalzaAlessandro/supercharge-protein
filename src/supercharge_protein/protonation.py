@@ -66,6 +66,7 @@ def prepare_input(structure, *, mode=None):
         graph[a].add(b)
         graph[b].add(a)
     lines, mapping, expected, introduced_amines, introduced_carboxylates, nterms, heavy_keys, atom_mapping = [], [], [], [], [], [], {}, []
+    chain_ends = {chain[-1] for chain in info.chains}
     known_by_mode = {
         m: {s['name']: s for s in templates(m)}
         for m in ('cationize', 'anionize', 'mixed')
@@ -110,18 +111,28 @@ def prepare_input(structure, *, mode=None):
                         f'Custom fixed ion atom {ion_atom!r} is missing/ambiguous at residue ordinal {r.ordinal}'
                     )
                 idx_ion = matching[0]
+                if idx_ion in introduced:
+                    raise ProtonationError(
+                        f'Duplicate custom fixed ion atom {ion_atom!r} at residue ordinal {r.ordinal}'
+                    )
                 if ion_kind == 'amine':
-                    introduced[idx_ion] = ('cationize', ion_group)
-                    introduced_amines.append(dict(
+                    ion_entry = dict(
                         residue_ordinal=r.ordinal, atom=ion_atom, modified_group=ion_group,
                         fixed_charge_e=int(ion.get('charge', 1)), chain_id=r.chain_id, original_id=r.original_id,
-                    ))
+                    )
+                    introduced[idx_ion] = ('cationize', ion_group, ion_entry)
+                    introduced_amines.append(ion_entry)
                 elif ion_kind == 'carboxylate':
-                    introduced[idx_ion] = ('anionize', ion_group)
-                    introduced_carboxylates.append(dict(
+                    ion_entry = dict(
                         residue_ordinal=r.ordinal, atom=ion_atom, modified_group=ion_group,
                         fixed_charge_e=int(ion.get('charge', -1)), chain_id=r.chain_id, original_id=r.original_id,
-                    ))
+                    )
+                    introduced[idx_ion] = ('anionize', ion_group, ion_entry)
+                    introduced_carboxylates.append(ion_entry)
+                else:
+                    raise ProtonationError(
+                        f'Unsupported custom fixed ion kind {ion_kind!r} at residue ordinal {r.ordinal}'
+                    )
         elif res_mode == 'cationize' and r.modified_groups:
             reused_fragments = {
                 'ASL': {'N2', 'C5', 'C6', 'N3'}, 'NSL': {'N2', 'C5', 'C6', 'N3'},
@@ -141,9 +152,10 @@ def prepare_input(structure, *, mode=None):
                 heavy_neighbors = [j for j in graph[i] if atoms[j].atomic_number != 1]
                 if len(hydrogen_neighbors) != 3 or len(heavy_neighbors) != 1 or atoms[heavy_neighbors[0]].atomic_number != 6:
                     raise ProtonationError(f'Added amine {r.ordinal}:{name} must retain one carbon bond and three hydrogens (+1 ammonium invariant)')
-                introduced[i] = ('cationize', group)
-                introduced_amines.append(dict(residue_ordinal=r.ordinal, atom=name, modified_group=group,
-                                              fixed_charge_e=1, chain_id=r.chain_id, original_id=r.original_id))
+                ion_entry = dict(residue_ordinal=r.ordinal, atom=name, modified_group=group,
+                                 fixed_charge_e=1, chain_id=r.chain_id, original_id=r.original_id)
+                introduced[i] = ('cationize', group, ion_entry)
+                introduced_amines.append(ion_entry)
         elif res_mode == 'anionize' and r.modified_groups:
             added_names = {f'{prefix}{i}' for group in r.modified_groups
                            for prefix in ('S' if group == 'side' else 'T',) for i in range(1, 8)}
@@ -158,9 +170,10 @@ def prepare_input(structure, *, mode=None):
                 carbons = [j for j in graph[i] if atoms[j].atomic_number == 6]
                 if hydrogen_neighbors or len(oxygens) != 2 or len(carbons) != 1 or any(len(graph[o]) != 1 for o in oxygens):
                     raise ProtonationError(f'Added carboxylate {r.ordinal}:{name} must have one carbon, two terminal oxygens and no hydrogen (-1 invariant)')
-                introduced[i] = ('anionize', group)
-                introduced_carboxylates.append(dict(residue_ordinal=r.ordinal, atom=name, modified_group=group,
-                                                    fixed_charge_e=-1, chain_id=r.chain_id, original_id=r.original_id))
+                ion_entry = dict(residue_ordinal=r.ordinal, atom=name, modified_group=group,
+                                 fixed_charge_e=-1, chain_id=r.chain_id, original_id=r.original_id)
+                introduced[i] = ('anionize', group, ion_entry)
+                introduced_carboxylates.append(ion_entry)
 
         elif res_mode == 'mixed' and r.modified_groups:
             side_mode = spec.get('side_mode')
@@ -179,9 +192,10 @@ def prepare_input(structure, *, mode=None):
                     heavy_neighbors = [j for j in graph[i] if atoms[j].atomic_number != 1]
                     if len(hydrogen_neighbors) != 3 or len(heavy_neighbors) != 1 or atoms[heavy_neighbors[0]].atomic_number != 6:
                         raise ProtonationError(f'Added amine {r.ordinal}:{name} must retain one carbon bond and three hydrogens (+1 ammonium invariant)')
-                    introduced[i] = ('cationize', group)
-                    introduced_amines.append(dict(residue_ordinal=r.ordinal, atom=name, modified_group=group,
-                                                  fixed_charge_e=1, chain_id=r.chain_id, original_id=r.original_id))
+                    ion_entry = dict(residue_ordinal=r.ordinal, atom=name, modified_group=group,
+                                     fixed_charge_e=1, chain_id=r.chain_id, original_id=r.original_id)
+                    introduced[i] = ('cationize', group, ion_entry)
+                    introduced_amines.append(ion_entry)
                 elif gmode == 'anionize':
                     added_names |= {f'{prefix}{i}' for i in range(1, 8)}
                     name = f'{prefix}5'
@@ -194,9 +208,10 @@ def prepare_input(structure, *, mode=None):
                     carbons = [j for j in graph[i] if atoms[j].atomic_number == 6]
                     if hydrogen_neighbors or len(oxygens) != 2 or len(carbons) != 1 or any(len(graph[o]) != 1 for o in oxygens):
                         raise ProtonationError(f'Added carboxylate {r.ordinal}:{name} must have one carbon, two terminal oxygens and no hydrogen (-1 invariant)')
-                    introduced[i] = ('anionize', group)
-                    introduced_carboxylates.append(dict(residue_ordinal=r.ordinal, atom=name, modified_group=group,
-                                                        fixed_charge_e=-1, chain_id=r.chain_id, original_id=r.original_id))
+                    ion_entry = dict(residue_ordinal=r.ordinal, atom=name, modified_group=group,
+                                     fixed_charge_e=-1, chain_id=r.chain_id, original_id=r.original_id)
+                    introduced[i] = ('anionize', group, ion_entry)
+                    introduced_carboxylates.append(ion_entry)
 
         seen = set()
         for local_i, i in enumerate(r.atom_indices, 1):
@@ -218,9 +233,7 @@ def prepare_input(structure, *, mode=None):
             seen.add(name)
             atom_mapping.append(dict(residue_ordinal=r.ordinal, atom_index=i, source_atom=original_name, propka_atom=name, element=element))
             if i in introduced:
-                kind_mode, _ = introduced[i]
-                target_rows = introduced_amines if kind_mode == 'cationize' else introduced_carboxylates
-                next(entry for entry in target_rows if entry['residue_ordinal'] == r.ordinal and entry['atom'] == original_name)['propka_atom'] = name
+                introduced[i][2]['propka_atom'] = name
             if res_mode == 'mixed':
                 acylated_nitrogen = spec.get('terminal_mode') == 'anionize' and i == r.native_atom_indices['N']
                 native_atom = i in backbone and not acylated_nitrogen
@@ -252,7 +265,7 @@ def prepare_input(structure, *, mode=None):
             name_field = (' ' + name.ljust(3)) if len(element) == 1 and len(name) < 4 else name.ljust(4)
             lines.append(f'{record}{serial:5d} {name_field} {resname:>3s} {row["mapped_chain_id"]}{r.ordinal:4d}    {xyz[0]:8.3f}{xyz[1]:8.3f}{xyz[2]:8.3f}{1.:6.2f}{0.:6.2f}          {element:>2s}')
             heavy_keys[i] = (r.ordinal, name)
-        if r.ordinal in {chain[-1] for chain in info.chains}:
+        if r.ordinal in chain_ends:
             lines.append('TER   ')
     for a, b in info.bonds:
         if a in heavy_keys and b in heavy_keys:
@@ -461,6 +474,10 @@ def calculate(structure, output_dir, *, pH=7.4, fixed=False, mode=None):
                 'Permanent +1 (ammonium) and -1 (carboxylate) ion-centre sensitivity control; introduced H-bond/titration terms omitted'
                 if fixed else 'Standard generic primary-amine (N31) and carboxylic-acid (OCO) models'
             )
+        elif amines_set:
+            model_desc = 'Permanent +1 ion-centre sensitivity control; amine H-bond/titration terms omitted' if fixed else 'Standard generic primary-amine N31 model'
+        elif carboxylates_set:
+            model_desc = 'Permanent -1 ion-centre sensitivity control; carboxylate H-bond/titration terms omitted' if fixed else 'Standard generic carboxylic-acid OCO model'
         elif is_cat:
             model_desc = 'Permanent +1 ion-centre sensitivity control; amine H-bond/titration terms omitted' if fixed else 'Standard generic primary-amine N31 model'
         else:
@@ -571,8 +588,13 @@ def assess_predictions(standard, fixed, previous_proposals=None, *, pH=7.4, supp
             if group == 'HIS' and state == 'HIP' and target == 'HIE':
                 reason += ' HIE is the documented default neutral tautomer; PROPKA does not select this tautomer.'
             if r.get('modified_residue'):
-                adj = 'amidated' if is_cat else 'acylated'
-                d.update(status='held_modified_template', reason=reason + f' A native-side state change on an {adj} residue needs a matching validated fitted template.')
+                rmode = r.get('source_mode')
+                adj = ('doubly modified' if rmode == 'mixed' else
+                       'amidated' if rmode == 'cationize' else
+                       'acylated' if rmode == 'anionize' else
+                       ('amidated' if is_cat else 'acylated'))
+                article = 'a' if adj.startswith('doubly') else 'an'
+                d.update(status='held_modified_template', reason=reason + f' A native-side state change on {article} {adj} residue needs a matching validated fitted template.')
             elif target not in supported:
                 d.update(status='held_unsupported_state', reason=reason + ' The active backend has not declared this native protonation state supported.')
             elif previous.get(str(r['residue_ordinal'])) != target:

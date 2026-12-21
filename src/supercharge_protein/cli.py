@@ -475,6 +475,8 @@ def _apply_toml_config(command, argv, args, *, subname: str):
                 values.pop(key, None)
         elif args.topology is not None:
             values.pop('pdb', None)
+            if args.coordinates is None:
+                values.pop('coordinates', None)
         subparser.set_defaults(**values)
         args = command.parse_args(argv)
     if (args.pdb is None) == (args.topology is None):
@@ -490,6 +492,8 @@ def _apply_toml_config(command, argv, args, *, subname: str):
 
 def _saved_run_metadata(output):
     out = Path(output)
+    if out.is_symlink():
+        return None
     candidates = (
         out / 'RUN.json',
         out / 'MIX_RUN.json',
@@ -497,21 +501,28 @@ def _saved_run_metadata(output):
         out / 'internal' / 'stage1_anionize' / 'RUN.json',
     )
     for candidate in candidates:
-        if candidate.is_file():
+        if not candidate.is_symlink() and candidate.is_file():
             try:
-                return json.loads(candidate.read_text(encoding='utf-8'))
+                data = json.loads(candidate.read_text(encoding='utf-8'))
             except (OSError, ValueError):
                 continue
+            if isinstance(data, dict):
+                return data
     return None
 
 
 def _saved_mix_choices(output):
-    marker = Path(output) / 'MIX_RUN.json'
-    if not marker.is_file():
+    out = Path(output)
+    if out.is_symlink():
+        return {}
+    marker = out / 'MIX_RUN.json'
+    if marker.is_symlink() or not marker.is_file():
         return {}
     try:
         saved = json.loads(marker.read_text(encoding='utf-8'))
     except (OSError, ValueError):
+        return {}
+    if not isinstance(saved, dict):
         return {}
     result = {}
     for key in ('force_field', 'engine', 'solver'):
@@ -684,8 +695,8 @@ def main(argv=None, *, prog: str = 'supercharge-protein', default_mode: str | No
             binary = (args.apbs if solver == 'apbs' else args.pbsa) if solver != 'coulomb' else 'not-used'
             if solver != 'coulomb':
                 binary = binary or find_executable(solver, project)
-                saved = settings.get('executables', {}).get(solver)
-                if not binary and saved and Path(saved).is_file():
+                saved = (settings.get('executables') or {}).get(solver)
+                if not binary and saved and Path(saved).is_file() and os.access(saved, os.X_OK):
                     binary = saved
                 if not binary:
                     raise ValueError(
@@ -755,12 +766,11 @@ def main(argv=None, *, prog: str = 'supercharge-protein', default_mode: str | No
             if args.write_config is not None:
                 write_new(args.write_config, render_config(resolved, base_dir=args.write_config.resolve().parent, mode='mix'))
             run_toml_text = render_config(resolved, base_dir=Path(args.output).resolve(), mode='mix')
-            try:
-                result = run_mix(mix_cfg)
-            finally:
-                output = Path(args.output)
-                if (output / 'MIX_RUN.json').is_file() and not (output / 'run.toml').exists():
-                    write_new(output / 'run.toml', run_toml_text)
+            result = run_mix(mix_cfg)
+            output = Path(args.output)
+            run_toml = output / 'run.toml'
+            if (output / 'MIX_RUN.json').is_file() and not run_toml.exists() and not run_toml.is_symlink():
+                write_new(run_toml, run_toml_text)
         except Exception as exc:
             if not isinstance(exc, (ValueError, RuntimeError, OSError, ImportError)) and type(exc).__name__ != 'OpenMMException':
                 raise
@@ -815,12 +825,12 @@ def main(argv=None, *, prog: str = 'supercharge-protein', default_mode: str | No
             binary = (args.apbs if solver == 'apbs' else args.pbsa) if solver != 'coulomb' else 'not-used'
             if solver != 'coulomb':
                 binary = binary or find_executable(solver, project)
-                saved = settings.get('executables', {}).get(solver)
-                if not binary and saved and Path(saved).is_file():
+                saved = (settings.get('executables') or {}).get(solver)
+                if not binary and saved and Path(saved).is_file() and os.access(saved, os.X_OK):
                     binary = saved
                 if not binary:
                     raise ValueError(
-                        f'{solver.upper()} was not found; install it separately (docs/OPTIONAL_SOFTWARE.md) '
+                        f'{solver.upper()} was not found; install it separately (docs/INSTALL.md) '
                         f'or provide --{solver} /path/to/{solver}'
                     )
             apbs = APBSConfig(
@@ -872,12 +882,11 @@ def main(argv=None, *, prog: str = 'supercharge-protein', default_mode: str | No
                 render_config(resolved, base_dir=args.write_config.resolve().parent, mode=mode),
             )
         run_toml_text = render_config(resolved, base_dir=Path(args.output).resolve(), mode=mode)
-        try:
-            result = run(config)
-        finally:
-            output = Path(args.output)
-            if (output / 'RUN.json').is_file() and not (output / 'run.toml').exists():
-                write_new(output / 'run.toml', run_toml_text)
+        result = run(config)
+        output = Path(args.output)
+        run_toml = output / 'run.toml'
+        if (output / 'RUN.json').is_file() and not run_toml.exists() and not run_toml.is_symlink():
+            write_new(run_toml, run_toml_text)
     except Exception as exc:
         if not isinstance(exc, (ValueError, RuntimeError, OSError, ImportError)) and type(exc).__name__ != 'OpenMMException':
             raise

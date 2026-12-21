@@ -15,14 +15,14 @@ FROM mambaorg/micromamba:2.0 AS base
 
 ARG CUDA_VERSION=""
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 USER $MAMBA_USER
 
 WORKDIR /opt/supercharge-protein
 
 FROM base AS core
 RUN if [ -n "$CUDA_VERSION" ]; then \
-      micromamba install -y -n base -c conda-forge --strict-channel-priority \
+      CONDA_OVERRIDE_CUDA="${CUDA_VERSION}" micromamba install -y -n base -c conda-forge --strict-channel-priority \
         python=3.12 numpy>=1.26 scipy>=1.11 "openmm>=8.6,<8.7" "cuda-version=${CUDA_VERSION}" \
         "pdbfixer>=1.12,<2" parmed>=4.3 "propka>=3.5,<4" pip; \
     else \
@@ -36,16 +36,17 @@ COPY --chown=$MAMBA_USER:$MAMBA_USER src ./src
 COPY --chown=$MAMBA_USER:$MAMBA_USER parameters ./parameters
 COPY --chown=$MAMBA_USER:$MAMBA_USER config ./config
 
-RUN micromamba run -n base pip install --no-cache-dir --no-deps . \
-    && micromamba run -n base supercharge-protein doctor
-
+RUN micromamba run -n base pip install --no-cache-dir --no-deps .
 WORKDIR /work
+RUN micromamba run -n base supercharge-protein doctor
+
 ENTRYPOINT ["/usr/local/bin/_entrypoint.sh", "supercharge-protein"]
 CMD ["--help"]
 
 FROM base AS full
+ENV AMBERHOME=/opt/conda
 RUN if [ -n "$CUDA_VERSION" ]; then \
-      micromamba install -y -n base -c conda-forge --strict-channel-priority \
+      CONDA_OVERRIDE_CUDA="${CUDA_VERSION}" micromamba install -y -n base -c conda-forge --strict-channel-priority \
         python=3.12 numpy>=1.26 scipy>=1.11 "openmm>=8.6,<8.7" "cuda-version=${CUDA_VERSION}" \
         "pdbfixer>=1.12,<2" parmed>=4.3 "propka>=3.5,<4" apbs ambertools rdkit pip; \
     else \
@@ -59,9 +60,9 @@ COPY --chown=$MAMBA_USER:$MAMBA_USER src ./src
 COPY --chown=$MAMBA_USER:$MAMBA_USER parameters ./parameters
 COPY --chown=$MAMBA_USER:$MAMBA_USER config ./config
 
-RUN micromamba run -n base pip install --no-cache-dir --no-deps . \
-    && micromamba run -n base supercharge-protein doctor
-
+RUN micromamba run -n base pip install --no-cache-dir --no-deps .
 WORKDIR /work
+RUN micromamba run -n base supercharge-protein doctor
+
 ENTRYPOINT ["/usr/local/bin/_entrypoint.sh", "supercharge-protein"]
 CMD ["--help"]
