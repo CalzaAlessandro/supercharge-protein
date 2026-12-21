@@ -127,13 +127,16 @@ supercharge-protein mix -i prepared/protein.pdb -o mixed_cat_first \
 ```
 
 In `--order alternate`, the final checkpoint lives under
-`mixed_alt/alt_cat25_ani25/` alongside `MIX_SITE_ORDER.csv` and
+`mixed_alt/alt_cat25_ani25/` alongside `SITE_ORDER_MIX.csv`,
+`SITE_ORDER_CATIONIZE.csv`, `SITE_ORDER_ANIONIZE.csv`, and
 `MIX_COMPLETE.json`. In sequential orders (`cationize-first` or
-`anionize-first`), `stage1/` holds the intermediate state and `stage2/` holds
-the final state. Both chemistries also resolve bivalent terminal residues via
-the bundled `ASM`, `GLM`, and `LYM` templates. See
-[METHODS_AND_CAVEATS.md](METHODS_AND_CAVEATS.md) for the physical caveats of
-mixed supercharging.
+`anionize-first`), top-level `0/`, `<first><p1>/` (for example `cat50/`), and
+`<first><p1>_<second><p2>/` (for example `cat50_ani25/`) hold the baseline,
+intermediate, and final states, while full stage checkpoints live under
+`internal/stage1_<mode>/` and `internal/stage2_<mode>/`. Both chemistries also
+resolve bivalent terminal residues via the bundled `ASM`, `GLM`, and `LYM`
+templates. See [METHODS_AND_CAVEATS.md](METHODS_AND_CAVEATS.md) for the
+physical caveats of mixed supercharging.
 
 ## 4. Portable TOML configs
 

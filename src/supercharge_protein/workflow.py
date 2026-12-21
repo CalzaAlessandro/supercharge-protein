@@ -1835,9 +1835,16 @@ def _write_mix_site_order(root: Path, committed: dict):
             bool(sel.get('replayed', False)),
         ])
     path = root / 'SITE_ORDER_MIX.csv'
-    tmp = path.with_name('.SITE_ORDER_MIX.csv.tmp')
-    tmp.write_text(buf.getvalue(), encoding='utf-8')
-    tmp.replace(path)
+    if path.is_symlink():
+        raise WorkflowError('Unsafe symlink at SITE_ORDER_MIX.csv')
+    fd, tmp = _checkpoints._open_unique_temp(root, '.SITE_ORDER_MIX.csv')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as fh:
+            fh.write(buf.getvalue())
+        tmp.replace(path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def _resolve_mix_bivalent_policy(config: MixConfig):
@@ -2415,9 +2422,18 @@ def _run_mix_impl(config: MixConfig):
 
     for mode_name, sdir in ((first_mode, stage1_dir), (second_mode, stage2_dir)):
         src_csv = sdir / 'SITE_ORDER.csv'
-        if src_csv.is_file():
+        if src_csv.is_file() and not src_csv.is_symlink():
             dst_csv = root / f'SITE_ORDER_{mode_name.upper()}.csv'
-            shutil.copy2(src_csv, dst_csv)
+            if dst_csv.is_symlink():
+                raise WorkflowError(f'Unsafe symlink at {dst_csv.name}')
+            fd, tmp = _checkpoints._open_unique_temp(root, f'.{dst_csv.name}')
+            try:
+                with os.fdopen(fd, 'wb') as fh:
+                    fh.write(src_csv.read_bytes())
+                tmp.replace(dst_csv)
+            except BaseException:
+                tmp.unlink(missing_ok=True)
+                raise
 
     cat_res = stage1_res if first_mode == 'cationize' else stage2_res
     ani_res = stage1_res if first_mode == 'anionize' else stage2_res

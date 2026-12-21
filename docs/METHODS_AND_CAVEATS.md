@@ -162,4 +162,4 @@ Two explicit caveats apply when using `supercharge-protein mix`:
      `--order anionize-first` can select different local site orders for the
      same target percentages.
    - Always report `--order`, `--start-with`, and `--solver` (or archive
-     `MIX_SITE_ORDER.csv` and `MIX_COMPLETE.json`) alongside mixed-mode results.
+     `SITE_ORDER_MIX.csv` and `MIX_COMPLETE.json`) alongside mixed-mode results.

@@ -195,7 +195,7 @@ OUTPUT/
 ├── RUN.json                  # Config fingerprint, environment metadata, software hashes
 ├── run.toml                  # Portable resolved TOML config (relative paths)
 ├── SITE_ORDER.csv            # Exact step-by-step ranking, scores, and residue transitions
-├── COMPLETE.json             # Written only after all targets and round-trip checks pass
+├── RUN_COMPLETE.json         # Written only after all targets and round-trip checks pass
 ├── residue_templates/        # Hash-verified copies of the .lib, .frcmod, and manifest used
 ├── 0/                        # Native baseline checkpoint (0%)
 │   ├── protein.pdb
@@ -208,7 +208,7 @@ OUTPUT/
 ### Mixed runs (`mix`)
 
 - **`--order alternate`:** writes `0/`, `alt_cat<C>_ani<A>/` (with
-  `protein.pdb` and `exports/`), `MIX_SITE_ORDER.csv`,
+  `protein.pdb` and `exports/`), `SITE_ORDER_MIX.csv`,
   `SITE_ORDER_CATIONIZE.csv`, `SITE_ORDER_ANIONIZE.csv`, `MIX_COMPLETE.json`,
   `run.toml`, `internal/steps/`, and `residue_templates/` (containing all three
   libraries: `cationize/`, `anionize/`, and `mixed/`).
